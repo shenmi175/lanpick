@@ -28,4 +28,4 @@ For pairing, upload or recovery changes, install Playwright Chromium and run `np
 - Keep reads bounded. Default to two concurrent uploads with 8 MiB chunks. The fingerprint worker reads 2 MiB at a time.
 - Require authorization for task lookups, writes, cancellation and recovery. QR and PIN expiry must leave existing sessions usable. Stopping reception revokes sessions.
 - Resume from the server offset. Never resume based on filename alone. Keep partials under the destination and verify length before publishing without overwrite.
-- Use temporary destinations in tests. Do not commit credentials, real uploads, QR screenshots, generated binaries or dependency caches.
+- Use temporary destinations in tests. Do not commit credentials, real uploads, active QR screenshots, generated binaries or dependency caches.

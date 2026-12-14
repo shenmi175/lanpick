@@ -8,6 +8,16 @@
 
 [中文使用指南](README.zh-CN.md) · [Coding agent guide](AGENTS.md) · [Source index](llms.txt) · [Ubuntu test report](report/REPORT.md)
 
+## See LanPick in action
+
+![Ubuntu desktop showing the QR code, PIN and received files](docs/images/desktop.png)
+
+| Pair with a six-digit PIN | Select files and check the upload queue |
+| :---: | :---: |
+| <img src="docs/images/pair.png" alt="Pair with a six-digit PIN" width="300"> | <img src="docs/images/upload.png" alt="Select files and check the upload queue" width="300"> |
+
+The desktop screenshot uses an isolated loopback receiver. The mobile views were captured in Chromium with sample files. The demo session is closed. Use the address and credentials shown on your own computer.
+
 ## When to use LanPick
 
 | Need | Behavior |

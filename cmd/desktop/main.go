@@ -1,0 +1,117 @@
+package main
+
+import (
+	"context"
+	_ "embed"
+	"errors"
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
+	wr "github.com/wailsapp/wails/v2/pkg/runtime"
+	"lanpick"
+	"lanpick/core"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sync"
+	"time"
+)
+
+type App struct {
+	ctx  context.Context
+	s    *core.Server
+	mu   sync.Mutex
+	root string
+}
+
+func (a *App) Networks() []core.NIC       { return core.Networks() }
+func (a *App) View(prev string) core.View { return a.s.View(prev) }
+func (a *App) Listen(ip string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if ip == "off" {
+		a.s.Stop()
+		return nil
+	}
+	list := core.Networks()
+	if len(list) == 0 {
+		return errors.New("未发现局域网，请检查桥接或热点连接")
+	}
+	if ip == "" {
+		b, _ := os.ReadFile(filepath.Join(a.root, "ip"))
+		ip = list[0].IP
+		for _, i := range list {
+			if i.IP == string(b) {
+				ip = i.IP
+			}
+		}
+	}
+	for _, i := range list {
+		if i.IP == ip {
+			a.s.Stop()
+			if e := a.s.Start(ip+":8787", lanpick.Assets("mobile")); e != nil {
+				return e
+			}
+			return os.WriteFile(filepath.Join(a.root, "ip"), []byte(ip), 0600)
+		}
+	}
+	return errors.New("网卡不可用")
+}
+func (a *App) Action(id, op string) error { return a.s.Control(id, op) }
+func (a *App) Pick() error {
+	d, e := wr.OpenDirectoryDialog(a.ctx, wr.OpenDialogOptions{Title: "选择保存位置"})
+	if e != nil || d == "" {
+		return e
+	}
+	return a.s.Directory(d)
+}
+func (a *App) Open(id string, folder bool) error {
+	p := a.s.Path(id)
+	if p == "" {
+		return errors.New("找不到文件")
+	}
+	if folder && id != "" {
+		p = filepath.Dir(p)
+	}
+	cmd := "xdg-open"
+	if runtime.GOOS == "darwin" {
+		cmd = "open"
+	} else if runtime.GOOS == "windows" {
+		cmd = "explorer.exe"
+	}
+	return exec.Command(cmd, p).Run()
+}
+
+//go:embed icon.png
+var icon []byte
+
+func main() {
+	root, _ := os.UserConfigDir()
+	root = filepath.Join(root, "LanPick")
+	home, _ := os.UserHomeDir()
+	s, e := core.New(root, filepath.Join(home, "Downloads", "LanPick"))
+	if e != nil {
+		log.Fatal(e)
+	}
+	a := &App{s: s, root: root}
+	e = wails.Run(&options.App{Linux: &linux.Options{Icon: icon, ProgramName: "lanpick", WebviewGpuPolicy: linux.WebviewGpuPolicyNever}, SingleInstanceLock: &options.SingleInstanceLock{UniqueId: "org.lanpick.desktop"}, Title: "轻收 · LanPick", Width: 1000, Height: 720, MinWidth: 820, MinHeight: 630, AssetServer: &assetserver.Options{Assets: lanpick.Assets("desktop")}, OnStartup: func(ctx context.Context) {
+		a.ctx = ctx
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-s.Changes:
+					wr.EventsEmit(ctx, "tasks")
+					time.Sleep(800 * time.Millisecond)
+				}
+			}
+		}()
+	}, OnShutdown: func(context.Context) { s.Stop(); s.Close() }, Bind: []interface{}{a}})
+	if e != nil {
+		log.Fatal(e)
+	}
+}

@@ -1,0 +1,17 @@
+# LanPick 轻收
+
+> Offline phone-to-Ubuntu LAN file transfer using a mobile browser, QR code or six-digit PIN pairing, and resumable tus uploads. Go, Wails v2, React, TypeScript, SQLite. Trusted networks only. HTTP is unencrypted.
+
+## Documentation
+
+- [Overview and build](https://github.com/shenmi175/lanpick/blob/main/README.md)
+- [中文使用指南与断点续传](https://github.com/shenmi175/lanpick/blob/main/README.zh-CN.md)
+- [Coding agent instructions](https://github.com/shenmi175/lanpick/blob/main/AGENTS.md)
+
+## Implementation
+
+- [Network selection and pairing](https://github.com/shenmi175/lanpick/blob/main/core/network.go)
+- [HTTP authorization and tusd](https://github.com/shenmi175/lanpick/blob/main/core/http.go)
+- [SQLite state and partial file recovery](https://github.com/shenmi175/lanpick/blob/main/core/store.go)
+- [Mobile upload queue](https://github.com/shenmi175/lanpick/blob/main/ui/mobile.ts)
+- [Integration tests](https://github.com/shenmi175/lanpick/blob/main/tests/check.py)

@@ -1,0 +1,15 @@
+.cache/
+.deps/
+node_modules/
+dist/
+bin/
+report/*.png
+report/*.txt
+report/SHA256SUMS
+*.db
+*.db-*
+*.sqlite*
+.lanpick/
+.env*
+*.log
+__pycache__/

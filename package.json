@@ -1,0 +1,26 @@
+{
+  "name": "lanpick",
+  "version": "1.0.0",
+  "description": "Offline phone-to-desktop LAN file transfer with QR or PIN pairing and resumable tus uploads",
+  "scripts": {
+    "build": "./build.sh",
+    "test": "bash tests/run.sh",
+    "check": "tsc"
+  },
+  "keywords": [],
+  "author": "",
+  "dependencies": {
+    "@radix-ui/react-tabs": "^1.2.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "hash-wasm": "^4.13.0",
+    "lucide-react": "^1.91.0",
+    "playwright": "^1.66.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tus-js-client": "^4.3.1",
+    "typescript": "^7.0.2"
+  },
+  "private": true
+}

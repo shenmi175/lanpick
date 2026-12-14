@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=轻收 LanPick
+Comment=局域网扫码接收文件
+Exec=lanpick
+Icon=lanpick
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=轻收;LanPick;扫码;文件传输;
+StartupWMClass=lanpick

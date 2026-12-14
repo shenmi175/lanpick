@@ -9,6 +9,7 @@ import (
 	"fmt"
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/ricochet2200/go-disk-usage/du"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -38,6 +39,7 @@ type Server struct {
 	slots           chan struct{}
 	free            func(string) uint64
 	HTTP            *http.Server
+	listener        net.Listener
 	Changes         chan struct{}
 }
 

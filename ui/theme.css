@@ -249,3 +249,67 @@ section p {
 #pair button:hover {
   background: #006556;
 }
+.offline .code img,
+.offline .pairline,
+.offline .address {
+  opacity: 0.42;
+}
+.offline .code img {
+  filter: blur(5px);
+}
+.code img {
+  aspect-ratio: 1;
+}
+.pager,
+.actions,
+.listhead,
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.pager {
+  padding: 12px 0;
+}
+.listhead {
+  justify-content: space-between;
+  margin: 20px 0 6px;
+}
+.listhead h3,
+dialog h3 {
+  margin: 0;
+}
+.listhead .pager {
+  padding: 0;
+}
+.pager small {
+  font-variant-numeric: tabular-nums;
+}
+.pager button {
+  padding: 6px 10px;
+  color: var(--accent);
+}
+dialog,
+.notice {
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--stroke);
+  border-radius: 16px;
+  box-shadow: 0 12px 40px #0002;
+}
+dialog {
+  max-width: 400px;
+  padding: 24px;
+}
+dialog::backdrop {
+  background: #10182077;
+}
+.notice {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 6px 8px 6px 18px;
+}

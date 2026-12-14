@@ -9,5 +9,5 @@ for target in mobile desktop; do
  node_modules/.bin/esbuild ui/$target.ts* --bundle --minify --jsx=automatic --outfile=dist/$target/app.js
 done
 node_modules/.bin/esbuild ui/hash.ts --bundle --minify --outfile=dist/mobile/hash.js
-go build -ldflags="-s -w" -o bin/receiver ./cmd/receiver
-go build -tags "desktop production webkit2_41" -ldflags="-s -w" -o bin/lanpick ./cmd/desktop
+go build -trimpath -ldflags="-s -w" -o bin/receiver ./cmd/receiver
+go build -trimpath -tags "desktop production webkit2_41" -ldflags="-s -w" -o bin/lanpick ./cmd/desktop

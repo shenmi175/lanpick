@@ -27,8 +27,9 @@ type App struct {
 	root string
 }
 
-func (a *App) Networks() []core.NIC       { return core.Networks() }
-func (a *App) View(prev string) core.View { return a.s.View(prev) }
+func (a *App) Networks() []core.NIC                 { return core.Networks() }
+func (a *App) View(prev string, page int) core.View { return a.s.Page(prev, page) }
+func (a *App) ClearHistory() error                  { return a.s.ClearHistory() }
 func (a *App) Listen(ip string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -73,9 +74,22 @@ func (a *App) Open(id string, folder bool) error {
 	if p == "" {
 		return errors.New("找不到文件")
 	}
-	if folder && id != "" {
-		p = filepath.Dir(p)
+	if folder {
+		return showLocation(p, id != "")
 	}
+	if _, err := os.Stat(p); err != nil {
+		if os.IsNotExist(err) {
+			return errors.New("原文件不存在，可能已移动或改名")
+		}
+		return errors.New("无法访问文件，请检查保存目录和权限")
+	}
+	if err := openDefault(p); err != nil {
+		return errors.New("无法打开文件，请检查默认应用，或点击文件夹图标查看文件")
+	}
+	return nil
+}
+
+func openDefault(p string) error {
 	cmd := "xdg-open"
 	if runtime.GOOS == "darwin" {
 		cmd = "open"

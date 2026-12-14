@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import * as Tabs from "@radix-ui/react-tabs";
 import {
@@ -19,15 +19,27 @@ import { words as w, bytes } from "./common";
 const api = (window as any).go.main.App;
 let url = "",
   qr = "",
+  page = 1,
+  sequence = 0,
   timer: number;
 function Desktop() {
-  const [view, set] = useState<any>({ Tasks: [] }),
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [view, set] = useState<any>({
+      Tasks: [],
+      History: [],
+      Total: 0,
+      Page: 1,
+      Pages: 1,
+    }),
     [nets, network] = useState<any[]>([]),
     [error, err] = useState(""),
     [mode, theme] = useState(localStorage.mode || "auto");
   async function refresh() {
     clearTimeout(timer);
-    let v = await api.View(url);
+    const request = ++sequence;
+    const v = await api.View(url, page);
+    if (request !== sequence) return;
+    page = v.Page;
     url = v.URL;
     qr = v.QR || qr;
     set(v);
@@ -40,7 +52,7 @@ function Desktop() {
             500,
             Math.min(
               60000,
-              v.Host ? v.Expires * 1000 - Date.now() + 100 : 60000,
+              v.Online ? v.Expires * 1000 - Date.now() + 100 : 60000,
             ),
           ),
     );
@@ -50,7 +62,7 @@ function Desktop() {
     try {
       await p;
     } catch (e) {
-      err(String(e));
+      err(e instanceof Error ? e.message : String(e));
     }
     await refresh();
   }
@@ -65,8 +77,30 @@ function Desktop() {
   useEffect(() => {
     document.documentElement.dataset.mode = localStorage.mode = mode;
   }, [mode]);
-  const active = view.Tasks.filter(
-    (t: any) => !["done", "cancel"].includes(t.State),
+  const active = view.Tasks;
+  function changePage(next: number) {
+    page = next;
+    refresh();
+    window.scrollTo(0, 0);
+  }
+  const pager = view.Pages > 1 && (
+    <nav className="pager" aria-label="记录翻页">
+      <button
+        disabled={view.Page <= 1}
+        onClick={() => changePage(view.Page - 1)}
+      >
+        上一页
+      </button>
+      <small>
+        {view.Page} / {view.Pages}
+      </small>
+      <button
+        disabled={view.Page >= view.Pages}
+        onClick={() => changePage(view.Page + 1)}
+      >
+        下一页
+      </button>
+    </nav>
   );
   const location = (
     <div className="line">
@@ -87,26 +121,34 @@ function Desktop() {
     <div className="line">
       <Wifi />
       <div className="flex">
-        <b>{view.Host ? "正在接收" : "接收已停止"}</b>
+        <b>{view.Online ? "正在接收" : "接收已停止"}</b>
         <small>{view.Host || "开启服务后可配对"}</small>
       </div>
-      <button onClick={() => run(api.Listen(view.Host ? "off" : ""))}>
-        {view.Host ? "停止接收" : "启动接收"}
+      <button onClick={() => run(api.Listen(view.Online ? "off" : ""))}>
+        {view.Online ? "停止接收" : "启动接收"}
       </button>
     </div>
   );
   function queue(tasks: any[], history = false) {
     return (
       <>
-        <h3>
-          {history ? "传输记录" : w.queue}{" "}
-          <small style={{ display: "inline" }}>{tasks.length}</small>
-        </h3>
+        <div className="listhead">
+          <h3>
+            {history ? "传输记录" : w.queue}{" "}
+            <small style={{ display: "inline" }}>
+              {history ? view.Total : tasks.length}
+            </small>
+          </h3>
+          {history && pager}
+        </div>
         {!tasks.length && (
           <div className="empty">
             <Inbox size={35} />
-            {w.empty}
-            {!history && "，扫码发送第一份文件吧"}
+            {history ? "暂无传输记录" : w.empty}
+            {!history &&
+              (view.Online
+                ? "，扫码或输入连接码即可发送"
+                : "，开启接收后即可发送")}
           </div>
         )}
         {tasks.map((t) => {
@@ -170,6 +212,7 @@ function Desktop() {
             </div>
           );
         })}
+        {history && pager}
       </>
     );
   }
@@ -190,18 +233,21 @@ function Desktop() {
             </Tabs.Trigger>
           ))}
         </Tabs.List>
-        <small className={view.Host ? "green" : ""}>
-          ●　{view.Host ? "服务在线" : "已停止"}
+        <small className={view.Online ? "green" : ""}>
+          ●　{view.Online ? "服务在线" : "已停止"}
         </small>
       </header>
       <main>
         {error && (
-          <p className="danger" onClick={() => err("")}>
+          <div role="alert" className="notice">
             {error}
-          </p>
+            <button aria-label="关闭提示" onClick={() => err("")}>
+              <X />
+            </button>
+          </div>
         )}
         <Tabs.Content value="接收文件">
-          <section>
+          <section className={view.Online ? "" : "offline"}>
             <div className="flex">
               <div className="green">LANPICK　 /　局域网直传</div>
               <h1>发送到这台电脑</h1>
@@ -221,10 +267,13 @@ function Desktop() {
             <div className="code">
               {view.Host ? (
                 <>
-                  <img src={qr} />
+                  <img src={qr} alt="配对二维码" />
                   <small>
-                    有效至 {new Date(view.Expires * 1000).toLocaleTimeString()}{" "}
-                    · 自动更新
+                    {view.Online
+                      ? "有效至 " +
+                        new Date(view.Expires * 1000).toLocaleTimeString() +
+                        " · 自动更新"
+                      : "接收已停止 · 暂不可配对"}
                   </small>
                 </>
               ) : (
@@ -233,12 +282,11 @@ function Desktop() {
             </div>
           </section>
           {location}
-          {queue([
-            ...active,
-            ...view.Tasks.filter((t: any) => t.State == "done").slice(0, 3),
-          ])}
+          {queue(active)}
         </Tabs.Content>
-        <Tabs.Content value="传输记录">{queue(view.Tasks, true)}</Tabs.Content>
+        <Tabs.Content value="传输记录">
+          {queue(view.History, true)}
+        </Tabs.Content>
         <Tabs.Content value="设置">
           <h2>接收设置</h2>
           {status}
@@ -272,6 +320,39 @@ function Desktop() {
               <option value="dark">深色</option>
             </select>
           </div>
+          <div className="line">
+            <div className="flex">
+              传输记录
+              <small>
+                共 {view.Total} 条，仅清除已完成和已取消的记录，保留本地文件
+              </small>
+            </div>
+            <button
+              disabled={!view.Total}
+              onClick={() => dialog.current?.showModal()}
+            >
+              清空记录
+            </button>
+          </div>
+          <dialog ref={dialog} aria-label="清空传输记录">
+            <h3>清空传输记录？</h3>
+            <p>
+              将清除全部已完成和已取消的记录。已接收的文件和未完成任务都会保留。
+            </p>
+            <div className="actions">
+              <button onClick={() => dialog.current?.close()}>取消</button>
+              <button
+                className="primary"
+                onClick={() => {
+                  dialog.current?.close();
+                  page = 1;
+                  run(api.ClearHistory());
+                }}
+              >
+                确认清空
+              </button>
+            </div>
+          </dialog>
           <div className="line">
             <div className="flex">
               清理未完成的文件<small>将取消全部未完成任务并删除临时文件</small>

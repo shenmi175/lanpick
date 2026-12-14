@@ -6,7 +6,7 @@
 
 **手机传文件到电脑，局域网离线直传。** 手机浏览器扫码或输入六位连接码，批量发送照片、视频和普通文件，支持断点续传。
 
-[中文使用指南](README.zh-CN.md) · [Coding agent guide](AGENTS.md) · [Source index](llms.txt) · [Ubuntu test report](report/REPORT.md)
+[Download for Ubuntu 24.04 amd64](https://github.com/shenmi175/lanpick/releases/latest) · [中文使用指南](README.zh-CN.md) · [Coding agent guide](AGENTS.md) · [Source index](llms.txt) · [Ubuntu test report](report/REPORT.md)
 
 ## See LanPick in action
 
@@ -16,7 +16,13 @@
 | :---: | :---: |
 | <img src="docs/images/pair.png" alt="Pair with a six-digit PIN" width="300"> | <img src="docs/images/upload.png" alt="Select files and check the upload queue" width="300"> |
 
-The desktop screenshot uses an isolated loopback receiver. The mobile views were captured in Chromium with sample files. The demo session is closed. Use the address and credentials shown on your own computer.
+The v1.0 desktop screenshot uses an isolated loopback receiver. The mobile views were captured in Chromium with sample files. The demo session is closed. Use the address and credentials shown on your own computer.
+
+## What changed in v1.1
+
+- Finished and cancelled transfers move to **传输记录**, with 20 entries per page. **设置 → 清空记录** removes history only. Files and unfinished transfers stay on disk.
+- Stopping reception keeps the layout in place and revokes browser sessions. Starting again at the same address within the original validity period reuses the QR code and PIN. Pair again to reconnect.
+- On Linux, the folder button asks the file manager to reveal the received file. If the file was moved or renamed, open the original folder to locate it manually.
 
 ## When to use LanPick
 

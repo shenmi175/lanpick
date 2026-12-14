@@ -50,9 +50,11 @@ func (s *Server) Start(host string, assets fs.FS) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.host != l.Addr().String() || !time.Now().Before(s.until) {
+		s.rotate()
+	}
 	s.host = l.Addr().String()
 	s.sessions = map[string]bool{}
-	s.rotate()
 	h := http.NewServeMux()
 	h.Handle("/", http.FileServerFS(assets))
 	h.HandleFunc("/api/", s.api)
@@ -66,17 +68,23 @@ func (s *Server) Start(host string, assets fs.FS) error {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		h.ServeHTTP(w, r)
 	}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 3 * time.Minute, IdleTimeout: 45 * time.Second, MaxHeaderBytes: 16384}
+	s.listener = l
 	go s.HTTP.Serve(l)
 	return nil
 }
 func (s *Server) Stop() {
 	s.mu.Lock()
-	h := s.HTTP
-	s.host = ""
+	h, l := s.HTTP, s.listener
+	s.listener = nil
+	s.HTTP = nil
 	s.sessions = nil
 	s.mu.Unlock()
 	if h != nil {
 		h.Close()
+		// Serve may still be starting when Stop is called.
+		if l != nil {
+			l.Close()
+		}
 	}
 }
 func (s *Server) rotate() {
@@ -97,18 +105,22 @@ func (s *Server) rotate() {
 }
 
 type View struct {
+	Online                  bool
+	History                 []Task
+	Page, Pages, Total      int
 	Dir, Host, URL, QR, PIN string
 	Free                    uint64
 	Tasks                   []Task
 	Expires                 int64
 }
 
-func (s *Server) View(previous string) View {
+func (s *Server) View(previous string) View { return s.Page(previous, 1) }
+func (s *Server) Page(previous string, page int) View {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v := View{Dir: s.dir, Host: s.host, Free: s.free(s.dir), Tasks: []Task{}}
+	v := View{Online: s.HTTP != nil, History: []Task{}, Dir: s.dir, Host: s.host, Free: s.free(s.dir), Tasks: []Task{}}
 	if s.host != "" {
-		if time.Now().After(s.until) {
+		if v.Online && time.Now().After(s.until) {
 			s.rotate()
 		}
 		v.URL = "http://" + s.host + "/#" + s.code
@@ -119,7 +131,12 @@ func (s *Server) View(previous string) View {
 			v.QR = "data:image/png;base64," + base64.StdEncoding.EncodeToString(b)
 		}
 	}
+	var history []*Task
 	for _, t := range s.tasks {
+		if t.finished() {
+			history = append(history, t)
+			continue
+		}
 		c := *t
 		if c.busy {
 			if f, e := os.Stat(c.temp()); e == nil {
@@ -136,5 +153,18 @@ func (s *Server) View(previous string) View {
 		v.Tasks = append(v.Tasks, c)
 	}
 	sort.Slice(v.Tasks, func(i, j int) bool { return v.Tasks[i].Updated > v.Tasks[j].Updated })
+	sort.Slice(history, func(i, j int) bool {
+		if history[i].Updated == history[j].Updated {
+			return history[i].ID > history[j].ID
+		}
+		return history[i].Updated > history[j].Updated
+	})
+	v.Total = len(history)
+	v.Pages = max(1, (v.Total+historyPageSize-1)/historyPageSize)
+	v.Page = min(max(page, 1), v.Pages)
+	start := (v.Page - 1) * historyPageSize
+	for _, t := range history[start:min(start+historyPageSize, v.Total)] {
+		v.History = append(v.History, *t)
+	}
 	return v
 }

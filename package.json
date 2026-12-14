@@ -1,6 +1,6 @@
 {
   "name": "lanpick",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Offline phone-to-desktop LAN file transfer with QR or PIN pairing and resumable tus uploads",
   "scripts": {
     "build": "./build.sh",

@@ -1,6 +1,7 @@
 {
   "name": "lanpick",
   "version": "1.1.0",
+  "license": "MIT",
   "description": "Offline phone-to-desktop LAN file transfer with QR or PIN pairing and resumable tus uploads",
   "scripts": {
     "build": "./build.sh",

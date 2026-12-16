@@ -83,3 +83,7 @@ For an interactive local smoke test, run `./bin/receiver -root "$(mktemp -d)"`. 
 | Inspect authorization and resumable uploads | [HTTP handlers and tusd](core/http.go), [SQLite and temporary files](core/store.go) |
 | Change phone or desktop UI | [Mobile TypeScript](ui/mobile.ts), [hash worker](ui/hash.ts), [React desktop](ui/desktop.tsx), [shared styles](ui/theme.css) |
 | Run automated checks | [Headless receiver](cmd/receiver/main.go), [integration suite](tests/check.py), [pairing test](tests/pair.cjs) |
+
+## License
+
+LanPick is licensed under the [MIT License](LICENSE). Third-party dependencies retain their respective licenses.

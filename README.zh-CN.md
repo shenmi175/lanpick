@@ -1,8 +1,8 @@
 # 轻收 LanPick · 局域网手机传文件到电脑
 
-[下载 Ubuntu 24.04 安装包](https://github.com/shenmi175/lanpick/releases/latest) · [English](README.md) · [AI 助手开发指南](AGENTS.md) · [测试报告](report/REPORT.md)
+[下载 Windows x64 和 Ubuntu 24.04 版本](https://github.com/shenmi175/lanpick/releases/latest) · [English](README.md) · [AI 助手开发指南](AGENTS.md) · [测试报告](report/REPORT.md)
 
-轻收在电脑上开启接收服务。手机用浏览器批量发送照片、视频或普通文件，无需安装 App、注册账号或连接互联网。目前验证过的平台为 Ubuntu 24.04 x86-64。Windows x64 提供交叉编译的测试版，尚未完成 Windows 原生桌面验收。macOS 尚未打包验证。
+轻收在电脑上开启接收服务。手机用浏览器批量发送照片、视频或普通文件，无需安装 App、注册账号或连接互联网。目前验证过的平台为 Ubuntu 24.04 x86-64。Windows x64 提供未签名的免安装包，尚未完成 Windows 原生桌面验收。macOS 尚未打包验证。
 
 ## 界面预览
 
@@ -14,13 +14,17 @@
 
 v1.0 桌面截图使用独立的本机回环服务，手机页面截自 Chromium 窄屏窗口，文件为演示数据。演示会话已关闭，实际连接时请使用自己电脑上显示的地址和凭证。
 
+## v1.2 更新
+
+新增 Windows x64 接收端。电脑浏览器配对后可以一次拖入多个文件发送。Windows 程序未签名，可能出现未知发布者或 SmartScreen 提示。
+
 ## v1.1 更新
 
 - 首页只显示未完成的任务。已完成和已取消的任务进入「传输记录」，每页 20 条。「设置 → 清空记录」保留本地文件和未完成任务。
 - 停止接收时保留布局并撤销手机会话。同一地址重新启动接收时，仍在有效期内的二维码和连接码可以继续用于配对。
 - Linux 上点击文件夹图标会调用文件管理器定位文件。如果文件已移动或改名，可以打开原目录自行查找。
 
-## Windows x64 测试版
+## Windows x64
 
 解压后运行 `LanPick.exe`。需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 和支持硬链接的接收目录，推荐 NTFS。详情见 [Windows 使用说明](packaging/windows/README.txt)。
 
@@ -42,6 +46,8 @@ npm ci
 ```
 
 编译后直接运行桌面程序即可，前端资源已经内嵌。运行机器需要 GTK 3 和 WebKitGTK 4.1。
+
+在 Ubuntu 24.04 amd64 上安装构建依赖和 `desktop-file-utils` 后，运行 `./packaging/ubuntu.sh` 可生成 DEB 和免安装包，输出至 `bin/ubuntu-amd64/`。
 
 ## 手机如何连接
 
@@ -72,4 +78,4 @@ npm ci
 
 轻收采用 [MIT 许可证](LICENSE)。第三方依赖沿用各自的许可证。
 
-[Code signing policy](docs/code-signing.md) · [Windows x64 Preview 2](https://github.com/shenmi175/lanpick/releases/tag/v1.1.0-windows-preview.2)
+[Code signing policy](docs/code-signing.md)

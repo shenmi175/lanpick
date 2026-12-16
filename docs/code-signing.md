@@ -1,10 +1,10 @@
 # Code signing policy
 
-LanPick Windows previews are currently **unsigned**. The project plans to apply to the SignPath Foundation. No certificate has been granted. Check the SHA-256 digest published with each [release](https://github.com/shenmi175/lanpick/releases).
+LanPick distributes **unsigned** binaries. Windows may display an unknown publisher or SmartScreen warning. Check the SHA-256 digest published with each [release](https://github.com/shenmi175/lanpick/releases).
 
 ## Responsibilities
 
-[shenmi175](https://github.com/shenmi175) maintains the repository, reviews contributions and approves releases. The [Windows workflow](../.github/workflows/windows.yml) builds the desktop executable from the repository. A maintainer checks the build and approves each publication. Any future signing request will require manual approval.
+[shenmi175](https://github.com/shenmi175) maintains the repository, reviews contributions and approves releases. The [Windows workflow](../.github/workflows/windows.yml) builds the desktop executable from the repository. A maintainer checks the build and approves each publication.
 
 ## Privacy
 

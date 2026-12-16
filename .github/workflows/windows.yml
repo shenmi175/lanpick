@@ -1,4 +1,4 @@
-name: Windows preview
+name: Windows x64
 on:
   push:
     branches: [main]
@@ -35,5 +35,5 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: LanPick-Windows-x64
-          path: bin/windows-amd64/LanPick-Windows-x64-Preview2.zip
+          path: bin/windows-amd64/LanPick-*-Windows-x64.zip
           if-no-files-found: error

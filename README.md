@@ -2,11 +2,11 @@
 
 <img src="packaging/lanpick.svg" alt="LanPick" width="72" align="right">
 
-**Transfer photos, videos and files from a phone browser to an Ubuntu desktop over local Wi-Fi.** Scan a QR code or enter a six-digit PIN. Interrupted uploads can resume after a browser or desktop restart. No phone app, account, internet connection or cloud relay is required at runtime.
+**Transfer photos, videos and files from a phone or desktop browser to Windows or Ubuntu over local Wi-Fi.** Scan a QR code or enter a six-digit PIN. Interrupted uploads can resume after a browser or desktop restart. No phone app, account, internet connection or cloud relay is required at runtime.
 
 **手机传文件到电脑，局域网离线直传。** 手机浏览器扫码或输入六位连接码，批量发送照片、视频和普通文件，支持断点续传。
 
-[Download for Ubuntu 24.04 amd64](https://github.com/shenmi175/lanpick/releases/latest) · [中文使用指南](README.zh-CN.md) · [Coding agent guide](AGENTS.md) · [Source index](llms.txt) · [Ubuntu test report](report/REPORT.md)
+[Download for Windows x64 and Ubuntu 24.04 amd64](https://github.com/shenmi175/lanpick/releases/latest) · [中文使用指南](README.zh-CN.md) · [Coding agent guide](AGENTS.md) · [Source index](llms.txt) · [Ubuntu test report](report/REPORT.md)
 
 ## See LanPick in action
 
@@ -17,6 +17,10 @@
 | <img src="docs/images/pair.png" alt="Pair with a six-digit PIN" width="300"> | <img src="docs/images/upload.png" alt="Select files and check the upload queue" width="300"> |
 
 The v1.0 desktop screenshot uses an isolated loopback receiver. The mobile views were captured in Chromium with sample files. The demo session is closed. Use the address and credentials shown on your own computer.
+
+## What changed in v1.2
+
+Windows x64 joins Ubuntu as a receiver. Desktop browsers support dropping multiple files into the paired sender page. The Windows ZIP is unsigned and may trigger SmartScreen.
 
 ## What changed in v1.1
 
@@ -35,7 +39,7 @@ The v1.0 desktop screenshot uses an isolated loopback receiver. The mobile views
 | Keep existing files | Completed files receive a numbered suffix on name collisions. |
 | Test a receiver without a desktop | Run the headless binary on loopback with a disposable data directory. |
 
-**Scope** — One-way uploads on a trusted LAN. HTTP traffic is unencrypted. Keep the QR code, PIN and session token private. Do not expose the receiver to the internet. The desktop UI and mobile page are in Simplified Chinese. Ubuntu 24.04 x86-64 is the tested platform. A Windows x64 preview is available to build from source. Its receiver has been exercised under Wine. Native Windows desktop validation is pending. macOS remains unverified.
+**Scope** — One-way uploads on a trusted LAN. HTTP traffic is unencrypted. Keep the QR code, PIN and session token private. Do not expose the receiver to the internet. The desktop UI and mobile page are in Simplified Chinese. Ubuntu 24.04 x86-64 is the tested platform. The Windows x64 receiver has been exercised under Wine. Native Windows desktop validation is pending. macOS remains unverified.
 
 ## Build and run on Ubuntu
 
@@ -55,7 +59,9 @@ npm ci
 3. Choose photos, videos or files. Watch the upload queue on either device. The default destination is `~/Downloads/LanPick`. Choose a local filesystem with hard-link support.
 4. Stop receiving to revoke browser sessions. Restarting the service or switching interfaces requires pairing again.
 
-## Windows x64 preview
+To build the Ubuntu DEB and portable archive, install `desktop-file-utils` and run `./packaging/ubuntu.sh` on Ubuntu 24.04 amd64. Files are written to `bin/ubuntu-amd64/`.
+
+## Windows x64
 
 On Ubuntu, install the Go and Node.js versions above, Python 3, `gcc-mingw-w64-x86-64-win32` and `binutils-mingw-w64-x86-64`. Run `npm ci` and `./build-windows.sh`. Copy `bin/windows-amd64/LanPick.exe` to Windows. The desktop app needs [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Choose a destination on NTFS.
 
@@ -95,4 +101,4 @@ For an interactive local smoke test, run `./bin/receiver -root "$(mktemp -d)"`. 
 
 LanPick is licensed under the [MIT License](LICENSE). Third-party dependencies retain their respective licenses.
 
-[Code signing policy](docs/code-signing.md) · [Windows x64 Preview 2](https://github.com/shenmi175/lanpick/releases/tag/v1.1.0-windows-preview.2)
+[Code signing policy](docs/code-signing.md)

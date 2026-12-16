@@ -25,4 +25,5 @@ PY
 go build -trimpath -tags 'desktop production' -ldflags="-H windowsgui -s -w" -o "$out/LanPick.exe" ./cmd/desktop
 go build -trimpath -ldflags="-s -w" -o "$out/receiver.exe" ./cmd/receiver
 go list -deps -tags 'desktop production' -f '{{if .Module}}{{if not .Module.Main}}{{.Module.Path}} {{.Module.Dir}}{{end}}{{end}}' ./cmd/desktop | sort -u > .cache/bundle/modules.txt
-GOROOT="$(go env GOROOT)" python3 packaging/windows/package.py
+GOROOT="$(go env GOROOT)" python3 packaging/notices.py
+python3 packaging/windows/package.py

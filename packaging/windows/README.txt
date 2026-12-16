@@ -1,4 +1,4 @@
-轻收 LanPick · Windows x64 测试版
+轻收 LanPick · Windows x64 1.2.0
 
 1. 将 ZIP 全部解压到本地文件夹，打开 LanPick.exe。无需管理员权限。
 2. 桌面程序需要 Microsoft Edge WebView2 Runtime。若缺失，请从微软官网下载 Evergreen Runtime x64。
@@ -10,4 +10,4 @@
 7. 两端都使用 TCP 8787 不冲突。若跨虚拟机访问失败，在「设置」检查网卡。桥接通常选择物理网络对应地址，NAT 模式可尝试 Windows 的 VMware Network Adapter VMnet8。请使用实际显示的 IP。
 8. 中断后可重新配对并选择未修改的原文件。不要手动移走临时文件。未加密 HTTP，请勿公开连接码。
 
-本测试版未签名。接收核心已经在 Wine 测试，请在目标 Windows 设备上验证界面及网络。
+本版本未签名，Windows 可能显示未知发布者或 SmartScreen 提示。请核对官方发布页的 SHA-256。

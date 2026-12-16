@@ -57,8 +57,43 @@ const assert = require("node:assert/strict");
       fs.readFileSync(path.join(temp, "received", "pair.bin")).equals(buffer),
     );
     const qr = await b.newPage();
+    const cdp = await qr.context().newCDPSession(qr);
+    const names = ["相册 1.jpg", "clip.mp4", "notes.txt"];
+    const files = names.map((name, i) => {
+      const file = path.join(temp, name);
+      fs.writeFileSync(file, Buffer.alloc(8193 + i, i + 2));
+      return file;
+    });
+    const folder = fs.mkdtempSync(path.join(temp, "folder-"));
+    async function drag(type) {
+      await cdp.send("Input.dispatchDragEvent", {
+        type, x: 100, y: 220,
+        data: { items: [], files: [...files, folder], dragOperationsMask: 1 },
+      });
+    }
+    await qr.goto(origin);
+    await qr.waitForSelector("#pin");
+    await drag("dragEnter");
+    await drag("dragOver");
+    await drag("drop");
+    assert.equal(await qr.locator(".job").count(), 0);
+    assert.equal(qr.url(), origin + "/");
+    await qr.goto("about:blank");
     await qr.goto(url);
     await qr.waitForSelector("#picker", { timeout: 8000 });
+    await drag("dragEnter");
+    await drag("dragOver");
+    await qr.waitForSelector("#overlay", { timeout: 3000 });
+    await drag("drop");
+    await qr.waitForSelector("#overlay", { state: "hidden" });
+    await qr.getByText(/已跳过文件夹/).waitFor({ timeout: 3000 });
+    await qr.getByText(/已完成/).nth(2).waitFor({ timeout: 10000 });
+    assert.equal(await qr.locator(".job").count(), 3);
+    for (const name of names) {
+      assert.ok(fs.readFileSync(path.join(temp, "received", name))
+        .equals(fs.readFileSync(path.join(temp, name))));
+    }
+    console.log("Unpaired drop blocked, folder skipped, 3 dropped files verified");
     assert.equal(warnings, false);
     console.log(
       "PIN error, pairing, refresh, upload integrity and QR login passed",

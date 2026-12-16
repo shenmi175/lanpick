@@ -3,7 +3,11 @@ import { words as w, bytes } from "./common";
 const root = document.querySelector("#root")!;
 document.body.className = "phone";
 root.innerHTML =
-  '<main><strong><i>↓</i>轻收</strong><h1>发送到电脑</h1><p id="note">正在连接…</p><div hidden id="picker"><label class="primary">选择照片或视频<input hidden type="file" multiple accept="image/*,video/*"></label><label>选择其他文件<input hidden type="file" multiple></label><p>继续上次传输？请重新选择原文件。电脑重启或地址变化后，请重新配对再选择。</p><h3>' +
+  '<main><strong><i>↓</i>轻收</strong><h1>发送到电脑</h1><p id="note">正在连接…</p><div hidden id="picker"><label class="primary">选择照片或视频<input hidden type="file" multiple accept="image/*,video/*"></label><label id="drop"><span>选择其他文件</span><span>' +
+  w.drop +
+  '</span><input hidden type="file" multiple></label><div id="dropHint" role="status"></div><div id="overlay" aria-hidden="true">' +
+  w.release +
+  '</div><p>继续上次传输？请重新选择原文件。电脑重启或地址变化后，请重新配对再选择。</p><h3>' +
   w.queue +
   '</h3><div id="list"></div></div><form hidden id="pair"><input id="pin" aria-label="六位连接码" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"><button class="primary">连接电脑</button></form><small>' +
   w.safe +
@@ -267,11 +271,53 @@ class Job {
     );
   }
 }
+function enqueue(files: File[], skipped = false) {
+  document.getElementById("dropHint")!.textContent = skipped ? w.skipped : "";
+  for (const file of files) all.push(new Job(file));
+  pump();
+}
 document.querySelectorAll<HTMLInputElement>("input[type=file]").forEach(
   (input) =>
     (input.onchange = () => {
-      for (const f of Array.from(input.files || [])) all.push(new Job(f));
+      enqueue(Array.from(input.files || []));
       input.value = "";
-      pump();
     }),
 );
+
+let depth = 0;
+function resetDrag() {
+  depth = 0;
+  picker.classList.remove("dragging");
+}
+window.addEventListener("dragenter", (event) => {
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  depth++;
+  if (!picker.hidden) picker.classList.add("dragging");
+});
+window.addEventListener("dragover", (event) => {
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = picker.hidden ? "none" : "copy";
+});
+window.addEventListener("dragleave", () => {
+  if (--depth <= 0) resetDrag();
+});
+window.addEventListener("dragend", resetDrag);
+window.addEventListener("drop", (event) => {
+  resetDrag();
+  const data = event.dataTransfer;
+  if (!data?.types.includes("Files")) return;
+  event.preventDefault();
+  if (picker.hidden || !auth) return;
+  // Read the drag data synchronously, before the browser revokes access.
+  const items = Array.from(data.items || []).filter((i) => i.kind === "file");
+  if (!items.length) return enqueue(Array.from(data.files));
+  const files: File[] = [];
+  for (const item of items) {
+    if (item.webkitGetAsEntry?.()?.isDirectory) continue;
+    const file = item.getAsFile();
+    if (file) files.push(file);
+  }
+  enqueue(files, files.length !== items.length);
+});

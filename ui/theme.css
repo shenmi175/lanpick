@@ -313,3 +313,38 @@ dialog::backdrop {
   z-index: 3;
   padding: 6px 8px 6px 18px;
 }
+#drop span + span,
+#overlay {
+  display: none;
+}
+@media (any-pointer: fine) {
+  #drop span:first-child {
+    display: none;
+  }
+  #drop span + span {
+    display: block;
+  }
+  #drop {
+    border: 2px dashed var(--accent);
+    background: var(--wash);
+    color: var(--accent);
+    padding: 30px 12px;
+  }
+}
+.dragging #overlay {
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  position: fixed;
+  inset: 12px;
+  z-index: 2;
+  border: 3px dashed var(--accent);
+  border-radius: var(--r);
+  background: color-mix(in srgb, var(--wash) 95%, transparent);
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--accent);
+}
+#dropHint {
+  color: var(--muted);
+}

@@ -28,7 +28,7 @@ func (r *pendingResponse) Unwrap() http.ResponseWriter { return r.socket }
 var keyPattern = regexp.MustCompile("^[a-f0-9]{64}-[0-9]{1,16}$")
 
 func valid(n string) bool {
-	return utf8.ValidString(n) && len(n) > 0 && len(n) <= 230 && !strings.HasPrefix(n, ".") && filepath.IsLocal(n) && !strings.ContainsAny(n, "/\\:\x00\r\n")
+	return platformName(n) && utf8.ValidString(n) && len(n) > 0 && len(n) <= 230 && !strings.HasPrefix(n, ".") && filepath.IsLocal(n) && !strings.ContainsAny(n, "/\\:\x00\r\n")
 }
 func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()

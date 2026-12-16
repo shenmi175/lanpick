@@ -16,6 +16,9 @@ export const words: Record<string, string> = {
   lost: "连接中断，正在重试",
   safe: "仅在可信局域网使用，HTTP 传输未加密。",
   title: "轻收",
+  drop: "拖入一个或多个文件，或点击选择",
+  release: "松开即可发送",
+  skipped: "已跳过文件夹或无法读取的项目，请直接拖入文件。",
   queue: "传输队列",
 };
 export function bytes(n: number) {

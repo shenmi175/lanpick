@@ -2,7 +2,7 @@
 
 [下载 Ubuntu 24.04 安装包](https://github.com/shenmi175/lanpick/releases/latest) · [English](README.md) · [AI 助手开发指南](AGENTS.md) · [测试报告](report/REPORT.md)
 
-轻收在电脑上开启接收服务。手机用浏览器批量发送照片、视频或普通文件，无需安装 App、注册账号或连接互联网。目前验证过的平台为 Ubuntu 24.04 x86-64。Windows 和 macOS 尚未打包验证。
+轻收在电脑上开启接收服务。手机用浏览器批量发送照片、视频或普通文件，无需安装 App、注册账号或连接互联网。目前验证过的平台为 Ubuntu 24.04 x86-64。Windows x64 提供交叉编译的测试版，尚未完成 Windows 原生桌面验收。macOS 尚未打包验证。
 
 ## 界面预览
 
@@ -19,6 +19,14 @@ v1.0 桌面截图使用独立的本机回环服务，手机页面截自 Chromium
 - 首页只显示未完成的任务。已完成和已取消的任务进入「传输记录」，每页 20 条。「设置 → 清空记录」保留本地文件和未完成任务。
 - 停止接收时保留布局并撤销手机会话。同一地址重新启动接收时，仍在有效期内的二维码和连接码可以继续用于配对。
 - Linux 上点击文件夹图标会调用文件管理器定位文件。如果文件已移动或改名，可以打开原目录自行查找。
+
+## Windows x64 测试版
+
+解压后运行 `LanPick.exe`。需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 和支持硬链接的接收目录，推荐 NTFS。详情见 [Windows 使用说明](packaging/windows/README.txt)。
+
+Windows 和 Ubuntu 可互为接收端。接收端启动桌面程序，发送端用浏览器打开对方显示的 HTTP 地址，输入连接码。配对后可将多个文件一起拖入浏览器页面，松开即开始发送，同时上传两个文件，文件夹会被跳过。两端可同时使用 8787 端口。VMware 桥接时优先选择与对端互通的物理网络，NAT 时可在 Windows「设置」中切换到 VMnet8 网卡。
+
+从 Ubuntu 交叉构建需要 Node.js 22、Go 1.26.12、Python 3 以及 `gcc-mingw-w64-x86-64-win32` 和 `binutils-mingw-w64-x86-64`。在仓库根目录执行 `npm ci` 和 `./build-windows.sh`，输出位于 `bin/windows-amd64/`。接收核心已在 Wine 下测试。
 
 ## 构建与启动
 
@@ -63,3 +71,5 @@ npm ci
 ## 开源许可
 
 轻收采用 [MIT 许可证](LICENSE)。第三方依赖沿用各自的许可证。
+
+[Code signing policy](docs/code-signing.md) · [Windows x64 Preview 2](https://github.com/shenmi175/lanpick/releases/tag/v1.1.0-windows-preview.2)

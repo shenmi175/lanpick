@@ -13,9 +13,7 @@ import (
 	"lanpick/core"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sync"
 	"time"
 )
@@ -89,16 +87,6 @@ func (a *App) Open(id string, folder bool) error {
 	return nil
 }
 
-func openDefault(p string) error {
-	cmd := "xdg-open"
-	if runtime.GOOS == "darwin" {
-		cmd = "open"
-	} else if runtime.GOOS == "windows" {
-		cmd = "explorer.exe"
-	}
-	return exec.Command(cmd, p).Run()
-}
-
 //go:embed icon.png
 var icon []byte
 
@@ -106,7 +94,7 @@ func main() {
 	root, _ := os.UserConfigDir()
 	root = filepath.Join(root, "LanPick")
 	home, _ := os.UserHomeDir()
-	s, e := core.New(root, filepath.Join(home, "Downloads", "LanPick"))
+	s, e := core.New(root, filepath.Join(downloads(home), "LanPick"))
 	if e != nil {
 		log.Fatal(e)
 	}

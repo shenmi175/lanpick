@@ -26,7 +26,7 @@ func Networks() []NIC {
 		}
 		skip := false
 		for _, p := range []string{"br-", "docker", "tailscale", "singbox", "tun", "virbr", "veth", "wg", "utun", "vmnet"} {
-			if strings.HasPrefix(i.Name, p) {
+			if strings.HasPrefix(strings.ToLower(i.Name), p) {
 				skip = true
 			}
 		}
@@ -41,7 +41,19 @@ func Networks() []NIC {
 			}
 		}
 	}
+	// Keep host-only adapters selectable for VMs but prefer physical interfaces.
+	sort.SliceStable(out, func(i, j int) bool { return !virtualNIC(out[i].Name) && virtualNIC(out[j].Name) })
 	return out
+}
+
+func virtualNIC(name string) bool {
+	name = strings.ToLower(name)
+	for _, prefix := range []string{"vmware", "vethernet", "virtualbox", "hyper-v", "wsl", "tap-", "loopback"} {
+		if strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+	return false
 }
 func (s *Server) Start(host string, assets fs.FS) error {
 	l, e := net.Listen("tcp4", host)

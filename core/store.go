@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	_ "github.com/mattn/go-sqlite3"
-	"github.com/ricochet2200/go-disk-usage/du"
 	"net"
 	"net/http"
 	"os"
@@ -59,7 +58,7 @@ func New(root, dir string) (*Server, error) {
 		return nil, e
 	}
 	db.SetMaxOpenConns(1)
-	s := &Server{Changes: make(chan struct{}, 1), db: db, tasks: map[string]*Task{}, dir: dir, slots: make(chan struct{}, 2), free: func(d string) uint64 { return du.NewDiskUsage(d).Available() }}
+	s := &Server{Changes: make(chan struct{}, 1), db: db, tasks: map[string]*Task{}, dir: dir, slots: make(chan struct{}, 2), free: freeBytes}
 	_, e = db.Exec("CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,data TEXT); CREATE TABLE IF NOT EXISTS config(k TEXT PRIMARY KEY,v TEXT)")
 	if e != nil {
 		return nil, e

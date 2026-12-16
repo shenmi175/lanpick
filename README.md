@@ -30,11 +30,12 @@ The v1.0 desktop screenshot uses an isolated loopback receiver. The mobile views
 | --- | --- |
 | Move large videos off a phone | The browser streams the selected files directly to a Go HTTP server. LanPick does no transcoding or compression. |
 | Connect without a QR scanner | Open the HTTP address shown on the desktop and enter the current PIN. |
+| Send from another computer | Pair in a desktop browser, then drop one or more files anywhere on the page. Two files upload at a time. Folders are skipped. |
 | Recover from a dropped connection | The browser retries automatically. After closing the page, reconnect and select the same original file. |
 | Keep existing files | Completed files receive a numbered suffix on name collisions. |
 | Test a receiver without a desktop | Run the headless binary on loopback with a disposable data directory. |
 
-**Scope** — One-way uploads on a trusted LAN. HTTP traffic is unencrypted. Keep the QR code, PIN and session token private. Do not expose the receiver to the internet. The desktop UI and mobile page are in Simplified Chinese. Ubuntu 24.04 x86-64 is the tested platform. Windows and macOS builds are unverified.
+**Scope** — One-way uploads on a trusted LAN. HTTP traffic is unencrypted. Keep the QR code, PIN and session token private. Do not expose the receiver to the internet. The desktop UI and mobile page are in Simplified Chinese. Ubuntu 24.04 x86-64 is the tested platform. A Windows x64 preview is available to build from source. Its receiver has been exercised under Wine. Native Windows desktop validation is pending. macOS remains unverified.
 
 ## Build and run on Ubuntu
 
@@ -53,6 +54,12 @@ npm ci
 2. Scan the displayed QR code or type the full address shown on the desktop into a phone browser, then enter the PIN. The desktop binds to the selected private IPv4 address on TCP port 8787.
 3. Choose photos, videos or files. Watch the upload queue on either device. The default destination is `~/Downloads/LanPick`. Choose a local filesystem with hard-link support.
 4. Stop receiving to revoke browser sessions. Restarting the service or switching interfaces requires pairing again.
+
+## Windows x64 preview
+
+On Ubuntu, install the Go and Node.js versions above, Python 3, `gcc-mingw-w64-x86-64-win32` and `binutils-mingw-w64-x86-64`. Run `npm ci` and `./build-windows.sh`. Copy `bin/windows-amd64/LanPick.exe` to Windows. The desktop app needs [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Choose a destination on NTFS.
+
+For PC-to-PC transfers, start the receiver on the destination and open its displayed address in a browser on the source computer. In VMware NAT mode the Windows host can select its VMnet8 adapter in Settings.
 
 ## How resume works
 
@@ -87,3 +94,5 @@ For an interactive local smoke test, run `./bin/receiver -root "$(mktemp -d)"`. 
 ## License
 
 LanPick is licensed under the [MIT License](LICENSE). Third-party dependencies retain their respective licenses.
+
+[Code signing policy](docs/code-signing.md) · [Windows x64 Preview 2](https://github.com/shenmi175/lanpick/releases/tag/v1.1.0-windows-preview.2)

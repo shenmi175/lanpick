@@ -15,7 +15,7 @@ const { chromium } = require("playwright"),
     p.on("response", (r) => console.log(r.status(), new URL(r.url()).pathname));
     await p.goto(process.argv[2]);
     await p
-      .locator("input")
+      .locator("input[type=file]")
       .first()
       .setInputFiles([
         {

@@ -12,10 +12,11 @@ import (
 )
 
 type Share struct {
-	ID, Name string
-	Size     int64
-	path     string
-	info     os.FileInfo
+	SentCount int `json:",omitempty"`
+	ID, Name  string
+	Size      int64
+	path      string
+	info      os.FileInfo
 }
 
 func (s *Server) ShareFiles(paths []string) error {
@@ -35,7 +36,7 @@ func (s *Server) ShareFiles(paths []string) error {
 		if err != nil || !info.Mode().IsRegular() {
 			return errors.New("无法读取所选文件")
 		}
-		batch = append(batch, Share{token(), info.Name(), info.Size(), path, info})
+		batch = append(batch, Share{ID: token(), Name: info.Name(), Size: info.Size(), path: path, info: info})
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -43,17 +44,34 @@ func (s *Server) ShareFiles(paths []string) error {
 		return errors.New("请先启动接收服务")
 	}
 	// A second drop of the same path refreshes it without adding a duplicate.
+	shares := slices.Clone(s.shares)
+	changed := make(map[int]bool)
 	for _, item := range batch {
-		index := slices.IndexFunc(s.shares, func(f Share) bool { return f.path == item.path })
+		index := slices.IndexFunc(shares, func(f Share) bool { return f.path == item.path })
 		if index < 0 {
-			s.shares = append(s.shares, item)
+			changed[len(shares)] = true
+			shares = append(shares, item)
 			continue
 		}
-		old := s.shares[index]
+		old := shares[index]
 		if !os.SameFile(old.info, item.info) || old.Size != item.Size || !old.info.ModTime().Equal(item.info.ModTime()) {
-			s.shares[index] = item
+			changed[index] = true
+			shares[index] = item
 		}
 	}
+	if len(changed) == 0 {
+		return nil
+	}
+	records := make([]*Task, 0, len(changed))
+	for i := range shares {
+		if changed[i] {
+			records = append(records, outgoingRecord(shares[i], "shared"))
+		}
+	}
+	if err := s.saveOutgoing(records); err != nil {
+		return errors.New("无法保存发送记录，未共享文件，请检查磁盘空间和权限")
+	}
+	s.shares = shares
 	return nil
 }
 
@@ -61,12 +79,14 @@ func (s *Server) UnshareAll() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.shares = nil
+	s.notify()
 }
 
 func (s *Server) Unshare(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.shares = slices.DeleteFunc(s.shares, func(f Share) bool { return f.ID == id })
+	s.notify()
 }
 
 // Native browser downloads can't attach the page's Authorization header.
@@ -105,6 +125,11 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	if item.path == "" {
 		http.Error(w, "文件已撤回", 404)
 		return
+	}
+	if r.Method == http.MethodGet {
+		response := &downloadResponse{ResponseWriter: w}
+		w = response
+		defer func() { s.recordDownload(item, response) }()
 	}
 	file, err := os.Open(item.path)
 	if err != nil {

@@ -15,34 +15,57 @@ import (
 	"time"
 )
 
-type NIC struct{ Name, IP string }
+type NIC struct {
+	Name, IP string
+	Overlay  bool
+}
+
+// Only consider addresses already assigned to this machine. The overlay
+// client owns routing and authentication. Names are hints, not proof of trust.
+func networkAddress(i net.Interface, ip net.IP) (NIC, bool) {
+	v4 := ip.To4()
+	if v4 == nil || i.Flags&net.FlagUp == 0 || i.Flags&net.FlagLoopback != 0 {
+		return NIC{}, false
+	}
+	name := strings.ToLower(i.Name)
+	for _, prefix := range []string{"br-", "docker", "singbox", "sing-box", "virbr", "veth", "vmnet"} {
+		if strings.HasPrefix(name, prefix) {
+			return NIC{}, false
+		}
+	}
+	overlay := i.Flags&net.FlagPointToPoint != 0
+	for _, prefix := range []string{"tailscale", "zerotier", "zt", "wireguard", "wg", "tun", "utun", "netbird", "wt0", "easytier", "hamachi", "radmin vpn"} {
+		if strings.HasPrefix(name, prefix) {
+			overlay = true
+			break
+		}
+	}
+	// 100.64.0.0/10 is also used by carriers. Never offer it on a normal NIC.
+	shared := v4[0] == 100 && v4[1] >= 64 && v4[1] < 128
+	if !v4.IsPrivate() && !(shared && overlay) {
+		return NIC{}, false
+	}
+	return NIC{Name: i.Name, IP: v4.String(), Overlay: overlay}, true
+}
 
 func Networks() []NIC {
 	out := []NIC{}
 	ifs, _ := net.Interfaces()
 	for _, i := range ifs {
-		if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagLoopback != 0 {
-			continue
-		}
-		skip := false
-		for _, p := range []string{"br-", "docker", "tailscale", "singbox", "tun", "virbr", "veth", "wg", "utun", "vmnet"} {
-			if strings.HasPrefix(strings.ToLower(i.Name), p) {
-				skip = true
-			}
-		}
-		if skip {
-			continue
-		}
 		aa, _ := i.Addrs()
 		for _, a := range aa {
 			ip, _, _ := net.ParseCIDR(a.String())
-			if ip.To4() != nil && ip.IsPrivate() {
-				out = append(out, NIC{i.Name, ip.String()})
+			if n, ok := networkAddress(i, ip); ok {
+				out = append(out, n)
 			}
 		}
 	}
-	// Keep host-only adapters selectable for VMs but prefer physical interfaces.
-	sort.SliceStable(out, func(i, j int) bool { return !virtualNIC(out[i].Name) && virtualNIC(out[j].Name) })
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Overlay != out[j].Overlay {
+			return !out[i].Overlay
+		}
+		return !virtualNIC(out[i].Name) && virtualNIC(out[j].Name)
+	})
 	return out
 }
 
@@ -120,6 +143,7 @@ func (s *Server) rotate() {
 }
 
 type View struct {
+	HistoryError            bool
 	Recent                  *Task
 	Shares                  []Share
 	Online                  bool
@@ -135,8 +159,13 @@ func (s *Server) View(previous string) View { return s.Page(previous, 1) }
 func (s *Server) Page(previous string, page int) View {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v := View{Online: s.HTTP != nil, Dir: s.dir, Host: s.host, Free: s.free(s.dir), Tasks: []Task{}}
+	v := View{HistoryError: s.historyError, Online: s.HTTP != nil, Dir: s.dir, Host: s.host, Free: s.free(s.dir), Tasks: []Task{}}
 	v.Shares = append([]Share{}, s.shares...)
+	for i, item := range v.Shares {
+		if t := s.outgoing[item.ID]; t != nil {
+			v.Shares[i].SentCount = t.SentCount
+		}
+	}
 	if s.host != "" {
 		if v.Online && time.Now().After(s.until) {
 			s.rotate()
@@ -178,7 +207,17 @@ func (s *Server) Page(previous string, page int) View {
 	end := min(start+historyPageSize, v.Total)
 	v.History = make([]Task, 0, end-start)
 	for _, t := range idx.history[start:end] {
-		v.History = append(v.History, *t)
+		row := *t
+		if row.State == "shared" {
+			row.State = "ended"
+			for _, item := range s.shares {
+				if item.ID == row.ID {
+					row.State = "shared"
+					break
+				}
+			}
+		}
+		v.History = append(v.History, row)
 	}
 	return v
 }

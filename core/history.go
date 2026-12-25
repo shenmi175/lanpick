@@ -22,6 +22,9 @@ func (s *Server) ClearHistory() error {
 			}
 		}
 	}
+	if _, err = tx.Exec("DELETE FROM outgoing"); err != nil {
+		return err
+	}
 	if err = tx.Commit(); err != nil {
 		return err
 	}
@@ -30,6 +33,8 @@ func (s *Server) ClearHistory() error {
 			delete(s.tasks, id)
 		}
 	}
+	clear(s.outgoing)
+	s.historyError = false
 	s.index = nil
 	s.notify()
 	return nil
@@ -44,7 +49,7 @@ type taskIndex struct {
 }
 
 func (s *Server) indexedTasks() *taskIndex {
-	if idx := s.index; idx != nil && len(idx.active)+len(idx.history) == len(s.tasks) {
+	if idx := s.index; idx != nil && len(idx.active)+len(idx.history) == len(s.tasks)+len(s.outgoing) {
 		return idx
 	}
 	idx := &taskIndex{}
@@ -55,6 +60,9 @@ func (s *Server) indexedTasks() *taskIndex {
 			idx.active = append(idx.active, t)
 		}
 	}
+	for _, t := range s.outgoing {
+		idx.history = append(idx.history, t)
+	}
 	sort.Slice(idx.history, func(i, j int) bool {
 		a, b := idx.history[i], idx.history[j]
 		if a.Updated == b.Updated {
@@ -63,7 +71,7 @@ func (s *Server) indexedTasks() *taskIndex {
 		return a.Updated > b.Updated
 	})
 	for _, t := range idx.history {
-		if t.State == "done" {
+		if !t.Outgoing && t.State == "done" {
 			idx.recent = t
 			break
 		}

@@ -4,6 +4,7 @@ import * as Tabs from "@radix-ui/react-tabs";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
+  ArrowLeftRight,
   Copy,
   Download,
   History,
@@ -21,6 +22,7 @@ import {
   Power,
   Maximize2,
   WifiOff,
+  RefreshCw,
   FileUp,
   Trash2,
   ShieldCheck,
@@ -30,7 +32,14 @@ import {
   FileVideo,
   CircleHelp,
 } from "lucide-react";
+import { Choice } from "./Choice";
 import { words as w, bytes } from "./common";
+// WebKit can expose a dragged image as a URI without the "Files" type.
+// Suppress navigation for every drop, but let Wails resolve local files.
+for (const type of ["dragenter", "dragover", "drop"]) {
+  window.addEventListener(type, (event) => event.preventDefault(), true);
+}
+
 const clock = new Intl.DateTimeFormat("zh-CN", {
   hour: "2-digit",
   minute: "2-digit",
@@ -64,11 +73,7 @@ function FileIcon({ name }: { name: string }) {
         : /\.(txt|md|docx?|xlsx?|pdf)$/i.test(name)
           ? FileText
           : File;
-  return (
-    <span className="fileIcon">
-      <Icon />
-    </span>
-  );
+  return <Icon />;
 }
 
 function Updates() {
@@ -127,9 +132,10 @@ function Updates() {
 }
 
 function Desktop() {
-  const [tab, setTab] = useState("接收文件");
+  const [tab, setTab] = useState("收发文件");
   const [refreshFailed, setRefreshFailed] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState("");
+  const copyTimer = useRef<number | undefined>(undefined);
   const scan = useRef<HTMLDialogElement>(null);
   const help = useRef<HTMLDialogElement>(null);
   const [pendingNetwork, setPendingNetwork] = useState("off");
@@ -179,6 +185,7 @@ function Desktop() {
     }
   }
   function navigate(next: string) {
+    if (next === "设置") networkList();
     setTab(next);
     window.scrollTo(0, 0);
   }
@@ -186,6 +193,7 @@ function Desktop() {
     setStarting(true);
     try {
       await run(api.Listen(ip));
+      if (ip !== "off") networkList();
     } finally {
       setStarting(false);
     }
@@ -202,13 +210,26 @@ function Desktop() {
   useEffect(() => {
     const runtime = (window as any).runtime;
     runtime.EventsOn("tasks", refresh);
+    function outsideDrop(event: DragEvent) {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(".shareDrop:enabled")
+      )
+        return;
+      err(
+        document.querySelector(".shareDrop:enabled")
+          ? "未发送文件，请将文件拖到虚线框内"
+          : "请先启动服务，再拖入文件",
+      );
+    }
+    window.addEventListener("drop", outsideDrop, true);
     runtime.OnFileDrop((_x: number, _y: number, paths: string[]) => {
       if (!paths.length) return;
-      navigate("发送文件");
+      navigate("收发文件");
       run(api.DropFiles(paths));
     }, true);
-    networkList();
     listen("");
+    return () => window.removeEventListener("drop", outsideDrop, true);
   }, []);
   function networkList() {
     api.Networks().then(network);
@@ -217,6 +238,11 @@ function Desktop() {
     document.documentElement.dataset.mode = localStorage.mode = mode;
   }, [mode]);
   const active = view.Tasks;
+  const shares = view.Shares ?? [];
+  const currentIP = view.Host?.split(":")[0] || "";
+  const current = nets.find((n) => n.IP === currentIP);
+  const overlay = current?.Overlay;
+  const scope = overlay ? "同一组网" : "同一局域网";
   function changePage(next: number) {
     page = next;
     refresh();
@@ -243,9 +269,7 @@ function Desktop() {
   );
   const location = (
     <div className="line destination">
-      <span className="fileIcon">
-        <FolderOpen />
-      </span>
+      <FolderOpen />
       <div className="flex">
         <small>保存位置 · 可用 {bytes(view.Free || 0)}</small>
         <div className="cut" title={view.Dir}>
@@ -259,7 +283,7 @@ function Desktop() {
     </div>
   );
   function requestNetwork(ip: string) {
-    if (view.Online && (active.length || view.Shares?.length)) {
+    if (view.Online && (active.length || shares.length)) {
       setPendingNetwork(ip);
       confirmStop.current?.showModal();
     } else listen(ip);
@@ -268,7 +292,13 @@ function Desktop() {
     <div className="service">
       <span className={view.Online ? "green" : ""}>
         {view.Online ? <Wifi /> : <WifiOff />}
-        {starting ? "连接中…" : view.Online ? "服务在线" : "服务已停止"}
+        {starting
+          ? "连接中…"
+          : view.Online
+            ? overlay
+              ? "组网在线"
+              : "服务在线"
+            : "服务已停止"}
       </span>
       <button
         disabled={starting}
@@ -279,19 +309,21 @@ function Desktop() {
       </button>
     </div>
   );
-  async function copyAddress() {
+  const home = tab === "收发文件";
+  const address = view.Host ? "http://" + view.Host : "";
+  async function copyPairing(value: string, label: string) {
+    if (!view.Online || !value) return;
     try {
-      if (
-        !(await (window as any).runtime.ClipboardSetText("http://" + view.Host))
-      )
+      if (!(await (window as any).runtime.ClipboardSetText(value)))
         throw new Error();
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      clearTimeout(copyTimer.current);
+      setCopied(value);
+      copyTimer.current = window.setTimeout(() => setCopied(""), 1800);
     } catch {
-      err("复制失败，请手动复制网址");
+      setCopied("");
+      err("复制失败，请手动复制" + label);
     }
   }
-  const sending = tab === "发送文件";
   const expiry = view.Expires ? clock.format(view.Expires * 1000) : "";
   const pairing = (
     <section className={"pairCard" + (view.Online ? "" : " offline")}>
@@ -305,27 +337,37 @@ function Desktop() {
         </h2>
         <p>
           {view.Online
-            ? sending
-              ? "同一局域网内，在手机网页点「下载」"
-              : "连接同一局域网，在手机上选择文件发送"
+            ? `连接${scope}，在网页上发送或下载文件`
             : "点击右上角「启动服务」即可重新连接"}
         </p>
         <div className="manual">
           <small>或用浏览器打开网址，输入连接码</small>
           <div className="addressRow">
-            <b className="address">http://{view.Host}</b>
+            <b className="address">{address}</b>
             <button
               disabled={!view.Online}
-              onClick={copyAddress}
+              onClick={() => copyPairing(address, "网址")}
               aria-label="复制网址"
             >
-              {copied ? <Check /> : <Copy />}
-              {copied ? "已复制" : "复制网址"}
+              {copied === address ? <Check /> : <Copy />}
+              {copied === address ? "已复制" : "复制网址"}
             </button>
           </div>
           <div className="pairline">
             <span>连接码</span>
-            <b>{view.PIN}</b>
+            <button
+              className="pinCopy"
+              aria-label="复制连接码"
+              title="点击复制六位连接码"
+              disabled={!view.Online || !view.PIN}
+              onClick={() => copyPairing(view.PIN, "连接码")}
+            >
+              <b>{view.PIN}</b>
+              {copied === view.PIN ? <Check /> : <Copy />}
+              <span role="status">
+                {copied === view.PIN ? "已复制" : "复制"}
+              </span>
+            </button>
           </div>
         </div>
         {!view.Online && (
@@ -363,26 +405,38 @@ function Desktop() {
       aria-label="选择文件"
       title="点击选择文件或拖入文件发送"
       onClick={() => {
-        navigate("发送文件");
+        if (!home) navigate("收发文件");
         run(api.ShareFiles());
       }}
     >
       <FileUp />
       <span>
-        <b>{sending ? "拖入文件发送" : "点击或拖入发送"}</b>
+        <b>{home ? "拖入文件发送" : "点击或拖入发送"}</b>
         <small>
-          {sending ? "支持多选，所有已配对设备均可下载" : "所有配对设备可下载"}
+          {home ? "支持多选，所有已配对设备均可下载" : "所有配对设备可下载"}
         </small>
       </span>
-      {sending && <span className="primary">选择文件</span>}
+      {home && <span className="primary">选择文件</span>}
     </button>
   );
+  function historyStatus(t: any) {
+    if (!t.Outgoing) return "接收 · " + w[t.State];
+    const states: Record<string, string> = {
+      shared: "等待下载",
+      ended: "共享已结束",
+      failed: "发送中断",
+      unavailable: "原文件不可用",
+      partial: "分段发送",
+    };
+    const count = t.SentCount ? "已发送 " + t.SentCount + " 次" : "";
+    return ["发送", states[t.State], count].filter(Boolean).join(" · ");
+  }
   function queue(tasks: any[], history = false) {
     return (
       <>
         <div className="listhead">
           <h3>
-            {history ? "接收记录" : "接收队列"}{" "}
+            {history ? "收发记录" : "接收队列"}{" "}
             <small style={{ display: "inline" }}>
               {history ? view.Total : tasks.length}
             </small>
@@ -395,6 +449,9 @@ function Desktop() {
             </button>
           )}
         </div>
+        {history && view.HistoryError && (
+          <p role="alert">部分发送记录未能保存，请检查磁盘空间和权限。</p>
+        )}
         {!tasks.length && (history || !view.Recent) && (
           <div className="empty">
             <Inbox />
@@ -409,38 +466,59 @@ function Desktop() {
           let done = t.State == "done",
             pause = ["paused", "space", "error", "wait"].includes(t.State);
           return (
-            <div key={t.ID} className="line">
-              <FileIcon name={t.Final || t.Name} />
+            <div key={t.ID} className={history ? "line" : "line transfer"}>
+              {history ? (
+                t.Outgoing ? (
+                  <ArrowUpFromLine className="outgoing" />
+                ) : (
+                  <ArrowDownToLine />
+                )
+              ) : (
+                <FileIcon name={t.Final || t.Name} />
+              )}
               <div className="flex">
                 <div className="cut" title={t.Final || t.Name}>
                   {done ? t.Final.split(/[\\/]/).pop() : t.Name}
                 </div>
-                {!history && <progress value={t.Offset} max={t.Size || 1} />}
-                <small>
-                  {t.State === "sending" && t.Size > 0
-                    ? Math.floor((t.Offset / t.Size) * 100) + "% · "
-                    : ""}
-                  {w[t.State]} ·{" "}
-                  {history
-                    ? timestamp.format(t.Updated)
-                    : bytes(t.Offset) + " /"}{" "}
-                  {history ? "· " : ""}
-                  {bytes(t.Size)}{" "}
-                  {t.Speed > 0 && !history
-                    ? " · " +
-                      bytes(t.Speed) +
-                      "/s · 约 " +
-                      Math.ceil((t.Size - t.Offset) / t.Speed) +
-                      " 秒"
-                    : ""}
-                </small>
+                {history ? (
+                  <small>
+                    {historyStatus(t)} · {timestamp.format(t.Updated)} ·{" "}
+                    {bytes(t.Size)}
+                  </small>
+                ) : (
+                  <>
+                    <progress
+                      aria-label={t.Name}
+                      value={t.Offset}
+                      max={t.Size || 1}
+                    />
+                    <small>
+                      <span>
+                        {w[t.State]}
+                        {t.State === "sending" && t.Size > 0
+                          ? " " + Math.floor((t.Offset / t.Size) * 100) + "%"
+                          : ""}
+                      </span>
+                      <span>
+                        {bytes(t.Offset)} / {bytes(t.Size)}
+                      </span>
+                      {t.Speed > 0 && (
+                        <span>
+                          {bytes(t.Speed)}/s · 约{" "}
+                          {Math.ceil((t.Size - t.Offset) / t.Speed)} 秒
+                        </span>
+                      )}
+                    </small>
+                  </>
+                )}
               </div>
-              {done ? (
+              {done || t.Outgoing ? (
                 <>
                   <button onClick={() => run(api.Open(t.ID, false))}>
                     打开文件
                   </button>
                   <button
+                    className="iconButton"
                     title="打开目录"
                     onClick={() => run(api.Open(t.ID, true))}
                   >
@@ -451,6 +529,7 @@ function Desktop() {
                 !history && (
                   <>
                     <button
+                      className="iconButton"
                       aria-label={pause ? w.resume : w.pause}
                       title={pause ? w.resume : w.pause}
                       onClick={() =>
@@ -460,6 +539,7 @@ function Desktop() {
                       {pause ? <Play /> : <Pause />}
                     </button>
                     <button
+                      className="iconButton"
                       aria-label={w.stop}
                       title={w.stop}
                       onClick={() => run(api.Action(t.ID, "cancel"))}
@@ -491,14 +571,11 @@ function Desktop() {
           {w.title}
         </strong>
         <Tabs.List aria-label="主要功能">
-          {["接收文件", "发送文件", "传输记录", "设置"].map((v, i) => {
-            const count =
-              i === 0 ? active.length : i === 1 ? view.Shares?.length : 0;
-            const Icon = [ArrowDownToLine, ArrowUpFromLine, History, Settings][
-              i
-            ];
+          {["收发文件", "传输记录", "设置"].map((v, i) => {
+            const count = i === 0 ? active.length + shares.length : 0;
+            const Icon = [ArrowLeftRight, History, Settings][i];
             return (
-              <Tabs.Trigger key={v} value={v}>
+              <Tabs.Trigger key={v} value={v} aria-label={v}>
                 <Icon />
                 {v}
                 {!!count && (
@@ -509,7 +586,7 @@ function Desktop() {
           })}
         </Tabs.List>
         <div className="shortcuts">
-          {!sending && view.Online && drop}
+          {!home && view.Online && drop}
           <button className="help" onClick={() => help.current?.showModal()}>
             <CircleHelp />
             连接帮助
@@ -524,14 +601,16 @@ function Desktop() {
         <dialog ref={help} aria-label="连接帮助">
           <h3>如何连接另一台设备？</h3>
           <ol>
-            <li>两台设备连入同一局域网，确认右上角显示「服务在线」。</li>
+            <li>两台设备连接同一局域网，或加入同一可信组网。</li>
             <li>手机扫描二维码，或用浏览器打开网址并输入六位连接码。</li>
             <li>
-              发到电脑时，在网页上选文件。发到手机时，在电脑上选文件，再到网页点「下载」。
+              发到电脑时，在网页上选文件。发到手机时，在网页开启「自动接收」，再将文件拖进电脑的虚线框。也可以在网页逐个点「下载」。
             </li>
           </ol>
           <p>
-            连不上？检查两台设备是否能互相访问，在设置里选择正确的网卡。换码不影响已连接的设备。
+            跨网络传输时，先在两端连接 Tailscale、ZeroTier 或
+            WireGuard，再到设置中选择组网接口。确认网络策略允许访问这台电脑的
+            TCP 8787 端口。
           </p>
           <small>{w.safe}</small>
           <div className="actions">
@@ -585,57 +664,76 @@ function Desktop() {
             </button>
           </div>
         )}
-        <Tabs.Content value="接收文件">
+        <Tabs.Content value="收发文件">
           <div className="surface connect">
             {pairing}
             {location}
           </div>
-          <div className="surface queue">
-            {tab === "接收文件" && queue(active)}
-            {view.Recent && (
-              <button
-                className="recent"
-                onClick={() => run(api.Open(view.Recent.ID, true))}
-              >
-                <Check />
-                最近收到
-                <span className="flex cut">
-                  {view.Recent.Final.split(/[\\/]/).pop()}
-                </span>
-                定位文件 <FolderOpen />
-              </button>
-            )}
-          </div>
-        </Tabs.Content>
-        <Tabs.Content value="发送文件">
-          {view.Online && drop}
-          {pairing}
-          <div className="surface queue">
-            <div className="listhead">
-              <h3>正在共享 · {view.Shares?.length || 0}</h3>
-              {view.Shares?.length > 1 && (
-                <button onClick={() => run(api.UnshareAll())}>全部撤回</button>
-              )}
-            </div>
-            <small>
-              {view.Shares?.length
-                ? "撤回后无法开始新下载"
-                : "选好文件后，手机网页会自动更新"}
-            </small>
-            {sending &&
-              view.Shares?.map((file: any) => (
-                <div key={file.ID} className="line">
-                  <FileIcon name={file.Name} />
-                  <div className="flex cut" title={file.Name}>
-                    {file.Name}
-                  </div>
-                  {bytes(file.Size)}
-                  <button onClick={() => run(api.Unshare(file.ID))}>
-                    撤回
+          {drop}
+          {home && (
+            <div className="flows">
+              <div className="surface queue">
+                {queue(active)}
+                {view.Recent && (
+                  <button
+                    className="recent"
+                    onClick={() => run(api.Open(view.Recent.ID, true))}
+                  >
+                    <Check />
+                    最近收到
+                    <span className="flex cut" title={view.Recent.Final}>
+                      {view.Recent.Final.split(/[\\/]/).pop()}
+                    </span>
+                    定位文件 <FolderOpen />
                   </button>
+                )}
+              </div>
+              <div className="surface queue">
+                <div className="listhead">
+                  <h3>
+                    {shares.length ? "正在共享" : "发送队列"}{" "}
+                    <small style={{ display: "inline" }}>{shares.length}</small>
+                  </h3>
+                  {shares.length > 1 && (
+                    <button
+                      className="more"
+                      onClick={() => run(api.UnshareAll())}
+                    >
+                      全部撤回
+                    </button>
+                  )}
                 </div>
-              ))}
-          </div>
+                {!shares.length && (
+                  <div className="empty">
+                    <FileUp />
+                    在接收端网页开启「自动接收」
+                  </div>
+                )}
+                {shares.map((file: any) => (
+                  <div key={file.ID} className="line">
+                    <FileIcon name={file.Name} />
+                    <div className="flex">
+                      <div className="cut" title={file.Name}>
+                        {file.Name}
+                      </div>
+                      <small>
+                        {bytes(file.Size)}
+                        {file.SentCount
+                          ? " · 已发送 " + file.SentCount + " 次"
+                          : ""}
+                      </small>
+                    </div>
+                    <button
+                      title="撤回后无法开始新下载"
+                      onClick={() => run(api.Unshare(file.ID))}
+                    >
+                      撤回
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </Tabs.Content>
         <Tabs.Content value="传输记录" className="surface queue history">
           {tab === "传输记录" && queue(view.History, true)}
@@ -647,37 +745,57 @@ function Desktop() {
             <div className="line">
               <Wifi />
               <div className="flex">
-                网络接口<small>切换将清空共享列表，设备需重新配对</small>
+                网络接口
+                <small>切换会清空共享，需重新配对</small>
               </div>
-              <select
-                value={view.Host?.split(":")[0] || ""}
-                onFocus={networkList}
-                aria-label="网络接口"
-                disabled={starting}
-                onChange={(e) => requestNetwork(e.target.value)}
+              {tab === "设置" && (
+                <Choice
+                  label="网络接口"
+                  value={current ? currentIP : ""}
+                  disabled={starting}
+                  placeholder={nets.length ? "选择网络" : "未发现网络"}
+                  onChange={requestNetwork}
+                  groups={[false, true].map((mesh) => ({
+                    title: mesh ? "已有组网 / 隧道" : "局域网",
+                    options: nets
+                      .filter((n) => !!n.Overlay === mesh)
+                      .map((n) => ({
+                        value: n.IP,
+                        label: n.Name,
+                        detail: n.IP,
+                      })),
+                  }))}
+                />
+              )}
+              <button
+                className="iconButton"
+                title="刷新网络接口"
+                aria-label="刷新网络接口"
+                onClick={networkList}
               >
-                <option disabled value="">
-                  选择接口
-                </option>
-                {nets.map((n) => (
-                  <option value={n.IP} key={n.IP}>
-                    {n.Name} · {n.IP}
-                  </option>
-                ))}
-              </select>
+                <RefreshCw />
+              </button>
             </div>
             <div className="line">
               <SunMoon />
               <div className="flex">外观</div>
-              <select
-                aria-label="外观"
-                value={mode}
-                onChange={(e) => theme(e.target.value)}
-              >
-                <option value="auto">跟随系统</option>
-                <option value="light">浅色</option>
-                <option value="dark">深色</option>
-              </select>
+              {tab === "设置" && (
+                <Choice
+                  compact
+                  label="外观"
+                  value={mode}
+                  onChange={theme}
+                  groups={[
+                    {
+                      options: [
+                        { value: "auto", label: "跟随系统" },
+                        { value: "light", label: "浅色" },
+                        { value: "dark", label: "深色" },
+                      ],
+                    },
+                  ]}
+                />
+              )}
             </div>
           </div>
           <div className="surface">
@@ -690,10 +808,11 @@ function Desktop() {
               <div className="flex">
                 传输记录
                 <small>
-                  共 {view.Total} 条，仅清除已完成和已取消的记录，保留本地文件
+                  共 {view.Total} 条收发记录，清空后保留文件和当前共享
                 </small>
               </div>
               <button
+                className="cleanup"
                 disabled={!view.Total}
                 onClick={() => dialog.current?.showModal()}
               >
@@ -702,9 +821,7 @@ function Desktop() {
             </div>
             <dialog ref={dialog} aria-label="清空传输记录">
               <h3>清空传输记录？</h3>
-              <p>
-                将清除全部已完成和已取消的记录。已接收的文件和未完成任务都会保留。
-              </p>
+              <p>将清空发送和接收记录。不会删除文件、撤回共享或中断传输。</p>
               <div className="actions">
                 <button onClick={() => dialog.current?.close()}>取消</button>
                 <button
@@ -726,6 +843,7 @@ function Desktop() {
                 <small>将取消全部未完成任务并删除临时文件</small>
               </div>
               <button
+                className="cleanup"
                 disabled={!active.length}
                 onClick={() =>
                   confirm("确认取消所有未完成任务？") &&

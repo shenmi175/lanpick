@@ -11,6 +11,7 @@
   "keywords": [],
   "author": "",
   "dependencies": {
+    "@radix-ui/react-select": "^2.5.1",
     "@radix-ui/react-tabs": "^1.2.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

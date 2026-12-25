@@ -18,6 +18,8 @@ import (
 )
 
 type Task struct {
+	Outgoing                         bool `json:",omitempty"`
+	SentCount                        int  `json:",omitempty"`
 	ID, Name, Key, Dir, State, Final string
 	Size, Offset, Updated            int64
 	Speed                            float64
@@ -32,6 +34,8 @@ type Server struct {
 	mu              sync.Mutex
 	db              *sql.DB
 	tasks           map[string]*Task
+	outgoing        map[string]*Task
+	historyError    bool
 	index           *taskIndex
 	dir, host, code string
 	until           time.Time
@@ -60,8 +64,8 @@ func New(root, dir string) (*Server, error) {
 		return nil, e
 	}
 	db.SetMaxOpenConns(1)
-	s := &Server{Changes: make(chan struct{}, 1), db: db, tasks: map[string]*Task{}, dir: dir, slots: make(chan struct{}, 2), free: freeBytes}
-	_, e = db.Exec("CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,data TEXT); CREATE TABLE IF NOT EXISTS config(k TEXT PRIMARY KEY,v TEXT)")
+	s := &Server{Changes: make(chan struct{}, 1), db: db, tasks: map[string]*Task{}, outgoing: map[string]*Task{}, dir: dir, slots: make(chan struct{}, 2), free: freeBytes}
+	_, e = db.Exec("CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,data TEXT); CREATE TABLE IF NOT EXISTS outgoing(id TEXT PRIMARY KEY,data TEXT); CREATE TABLE IF NOT EXISTS config(k TEXT PRIMARY KEY,v TEXT)")
 	if e != nil {
 		return nil, e
 	}
@@ -69,7 +73,7 @@ func New(root, dir string) (*Server, error) {
 	if e = os.MkdirAll(s.dir, 0755); e != nil {
 		return nil, e
 	}
-	rows, e := db.Query("SELECT data FROM tasks")
+	rows, e := db.Query("SELECT data FROM tasks UNION ALL SELECT data FROM outgoing")
 	if e != nil {
 		return nil, e
 	}
@@ -83,7 +87,11 @@ func New(root, dir string) (*Server, error) {
 		if e = json.Unmarshal(b, &t); e != nil {
 			return nil, e
 		}
-		s.tasks[t.ID] = &t
+		if t.Outgoing {
+			s.outgoing[t.ID] = &t
+		} else {
+			s.tasks[t.ID] = &t
+		}
 	}
 	if e = rows.Err(); e != nil {
 		return nil, e
@@ -205,6 +213,9 @@ func (s *Server) Path(id string) string {
 	defer s.mu.Unlock()
 	if id == "" {
 		return s.dir
+	}
+	if t := s.outgoing[id]; t != nil {
+		return t.Final
 	}
 	if t := s.tasks[id]; t != nil && t.State == "done" {
 		return t.Final

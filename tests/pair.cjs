@@ -43,11 +43,10 @@ const assert = require("node:assert/strict");
     await p.reload();
     await p.waitForSelector("#picker");
     const buffer = Buffer.alloc(9000000, 3);
-    await p.locator("input[type=file]").last().setInputFiles({
-      name: "pair.bin",
-      mimeType: "application/octet-stream",
-      buffer,
-    });
+    // Use a real file so Playwright need not serialize 9 MB over CDP.
+    const source = path.join(temp, "pair.bin");
+    fs.writeFileSync(source, buffer);
+    await p.locator("input[type=file]").last().setInputFiles(source);
     try {
       await p.getByText(/已完成/).waitFor({ timeout: 25000 });
     } finally {

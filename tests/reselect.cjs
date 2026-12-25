@@ -25,7 +25,7 @@ const { chromium } = require("playwright");
         return route.continue();
       });
       await p.evaluate(() => {
-        const input = document.querySelectorAll("input")[1],
+        const input = document.querySelector("#drop input[type=file]"),
           dt = new DataTransfer();
         dt.items.add(
           new File([new Uint8Array(12000000)], "retry.bin", {

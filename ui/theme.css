@@ -54,7 +54,6 @@ svg {
   flex-shrink: 0;
 }
 button,
-select,
 label {
   border: 0;
   color: inherit;
@@ -66,17 +65,12 @@ label {
   justify-content: center;
 }
 button:hover,
-select,
 .job button,
 label {
   background: var(--stroke);
 }
 button:disabled {
   opacity: 0.45;
-}
-option {
-  color: var(--ink);
-  background: var(--bg);
 }
 button[data-state="active"] {
   background: var(--wash);
@@ -284,6 +278,29 @@ dialog::backdrop {
 #dropHint {
   color: var(--muted);
 }
+#receiveOptions {
+  margin-left: auto;
+}
+#receiveOptions label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--wash);
+  color: var(--accent);
+}
+#receiveOptions input {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+#receiveHint {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 10px;
+}
 #incoming {
   overflow-wrap: anywhere;
   margin-top: 20px;
@@ -312,6 +329,9 @@ dialog::backdrop {
   --stroke: light-dark(#e0e8ea, #304044);
   --wash: light-dark(#e2f6f0, #163f39);
   --accent: light-dark(#007761, #5de1bf);
+  --card-pad: 20px;
+  --card-gap: 16px;
+  --row-icon: 36px;
   --rail: clamp(184px, 19vw, 212px);
   min-height: 100vh;
   background: var(--canvas);
@@ -324,7 +344,6 @@ dialog::backdrop {
   stroke-width: 1.85;
 }
 .desktop button,
-.desktop select,
 .shareDrop .primary {
   border-radius: 9px;
   padding: 8px 12px;
@@ -392,7 +411,8 @@ dialog::backdrop {
   color: var(--accent);
   font-weight: 650;
 }
-.desktop [role="tab"] svg {
+.desktop [role="tab"] svg,
+.desktop .help svg {
   width: 20px;
   height: 20px;
 }
@@ -453,7 +473,8 @@ dialog::backdrop {
   padding: 6px 11px;
 }
 .service button svg {
-  width: 15px;
+  width: 16px;
+  height: 16px;
 }
 .desktop .service .green + button:hover {
   background: light-dark(#fff2ef, #472d2b);
@@ -461,7 +482,7 @@ dialog::backdrop {
 }
 .desktop [role="tabpanel"] {
   display: grid;
-  gap: 18px;
+  gap: var(--card-gap);
 }
 .desktop [role="tabpanel"][data-state="inactive"] {
   display: none;
@@ -479,7 +500,7 @@ dialog::backdrop {
   position: relative;
   background: var(--paper);
   border: 1px solid var(--stroke);
-  padding: 20px clamp(24px, 3vw, 40px);
+  padding: 20px var(--card-pad);
   gap: 18px;
   justify-content: space-between;
   border-radius: 12px;
@@ -540,6 +561,22 @@ dialog::backdrop {
   color: var(--accent);
   font-size: 13px;
 }
+.desktop .pinCopy {
+  color: var(--accent);
+  padding: 2px 8px;
+  font-size: 12px;
+  background: var(--wash);
+}
+.desktop .pinCopy:enabled:hover {
+  outline: 1px solid var(--accent);
+}
+.pinCopy svg {
+  width: 14px;
+  height: 14px;
+}
+.pinCopy span {
+  min-width: 3em;
+}
 .pairline b {
   letter-spacing: 0.16em;
   font-size: 25px;
@@ -548,7 +585,6 @@ dialog::backdrop {
 .code {
   width: 176px;
   text-align: center;
-  margin-right: 8px;
 }
 .desktop .code button {
   border-radius: 12px;
@@ -611,25 +647,26 @@ dialog::backdrop {
   border-bottom: 0;
 }
 .desktop .connect .destination {
-  padding: 16px 24px;
+  padding: 14px var(--card-pad);
 }
 .destination .cut {
   margin-top: 2px;
   font-weight: 500;
   user-select: text;
 }
-.fileIcon {
-  display: grid;
-  place-items: center;
-  border-radius: 11px;
-  width: 38px;
-  height: 38px;
+.desktop .line > svg:first-child,
+.desktop main .shareDrop > svg {
+  width: var(--row-icon);
+  height: var(--row-icon);
+  padding: 8px;
+  border-radius: 10px;
   color: var(--accent);
   background: var(--wash);
 }
-.fileIcon svg {
-  width: 21px;
-  height: 21px;
+.desktop .line button.iconButton {
+  width: 36px;
+  height: 36px;
+  padding: 0;
 }
 .destination button,
 .queue .line button,
@@ -640,17 +677,13 @@ dialog::backdrop {
   width: 100%;
   border: 1.5px dashed light-dark(#75b9ab, #40887b);
   background: var(--paper);
-  padding: 18px 22px;
+  padding: 14px var(--card-pad);
+  border-radius: var(--r);
   text-align: left;
-  gap: 14px;
+  gap: 12px;
 }
 .desktop .shareDrop:enabled {
   --wails-drop-target: drop;
-}
-.desktop .shareDrop > svg {
-  color: var(--accent);
-  width: 28px;
-  height: 28px;
 }
 .shareDrop b {
   font-size: 16px;
@@ -688,7 +721,7 @@ aside .shareDrop small {
 }
 .queue,
 .settings .surface {
-  padding: 0 22px 4px;
+  padding: 0 var(--card-pad) 4px;
 }
 .desktop .listhead {
   margin: 0;
@@ -733,8 +766,85 @@ aside .shareDrop small {
   color: var(--ink);
   text-align: left;
 }
-.desktop .queue > small {
-  padding-bottom: 14px;
+.flows {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--card-gap);
+}
+.flows .listhead {
+  border-bottom: 1px solid var(--stroke);
+}
+.flows .empty {
+  border: 0;
+}
+.flows .recent {
+  margin-top: 10px;
+}
+.flows .queue {
+  padding-inline: 16px;
+}
+.flows .line {
+  gap: 8px;
+}
+.flows .transfer {
+  grid-template-rows: minmax(42px, auto) auto auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  row-gap: 6px;
+}
+.transfer .flex {
+  display: contents;
+}
+.transfer .iconButton {
+  grid-row: 1;
+}
+.transfer .cut {
+  grid-area: 1 / 2;
+}
+.transfer > svg {
+  grid-area: 1 / 1;
+}
+.transfer progress,
+.transfer small {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.transfer small {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.transfer small span {
+  white-space: nowrap;
+}
+.flows .line button {
+  padding-inline: 7px;
+}
+@media (max-width: 930px) {
+  .flows .queue {
+    padding-inline: 12px;
+  }
+  .desktop .flows .line {
+    gap: 5px;
+  }
+  .desktop .flows .line > svg:first-child {
+    padding: 6px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+  .desktop .flows .line button.iconButton {
+    width: 32px;
+    height: 32px;
+  }
+  .flows .queue .recent > svg {
+    display: none;
+  }
+  .flows .queue .recent {
+    padding-inline: 6px;
+  }
 }
 .desktop .history {
   gap: 0;
@@ -748,20 +858,144 @@ aside .shareDrop small {
 .desktop .notice {
   word-break: break-word;
 }
-.history .listhead,
-.queue > small {
+.desktop .history .line > svg.outgoing {
+  background: light-dark(#edf3ff, #1e3049);
+  color: light-dark(#4164ab, #9abaff);
+}
+.history .listhead {
   border-bottom: 1px solid var(--stroke);
 }
-.settings .line {
+.desktop .settings .line {
   padding: 12px 0;
+}
+.desktop .settings .updates button:last-child,
+.desktop .settings button.cleanup {
+  min-width: 96px;
+}
+.desktop .settings button.cleanup {
+  border: 1px solid var(--stroke);
+}
+.desktop .settings button.cleanup:enabled:hover {
+  color: light-dark(#b33b29, #ffab99);
+  background: light-dark(#fff2ef, #472d2b);
 }
 .settings h3 {
   margin: 16px 0 2px;
 }
-.settings select {
-  max-width: 48%;
+.desktop button.choice {
+  min-width: 0;
+  width: min(47%, 290px);
+  min-height: 40px;
+  justify-content: space-between;
   background: var(--canvas);
   border: 1px solid var(--stroke);
+  text-align: left;
+}
+.desktop button.choice.compact {
+  width: 154px;
+}
+.desktop button.choice:enabled:hover,
+.desktop button.choice[data-state="open"] {
+  color: var(--ink);
+  background: var(--paper);
+  border-color: var(--accent);
+}
+.choice > span,
+.choiceItem > span {
+  min-width: 0;
+  flex: 1;
+}
+.choice > svg {
+  color: var(--muted);
+}
+.choice[data-state="open"] > svg {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+.choiceCaption {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  min-width: 0;
+}
+.choiceDetail {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.choiceMenu {
+  z-index: 5;
+  width: var(--radix-select-trigger-width);
+  max-width: var(--radix-select-content-available-width);
+  max-height: min(340px, var(--radix-select-content-available-height));
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px #081d251a;
+}
+.choiceViewport {
+  padding: 5px;
+}
+.choiceGroup {
+  color: var(--muted);
+  padding: 7px 10px 4px;
+  font-size: 12px;
+}
+.choiceMenu [role="group"] + [role="group"] {
+  border-top: 1px solid var(--stroke);
+  margin-top: 4px;
+}
+.choiceItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  user-select: none;
+  cursor: pointer;
+}
+.choiceItem .choiceCaption {
+  display: block;
+}
+.choiceItem .choiceDetail {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+.choiceItem .cut {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.choiceItem[data-state="checked"] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.choiceItem[data-highlighted] {
+  background: var(--wash);
+}
+.desktop .choiceItem:focus-visible {
+  outline-offset: -2px;
+}
+.choiceScroll {
+  justify-content: center;
+  padding: 4px;
+  color: var(--muted);
+}
+@media (forced-colors: active) {
+  .choiceMenu,
+  .desktop button.choice {
+    border-color: ButtonText;
+  }
+  .choiceItem[data-highlighted] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .choiceItem[data-state="checked"] {
+    text-decoration: underline;
+  }
 }
 .safety {
   gap: 6px;
@@ -799,33 +1033,43 @@ aside .shareDrop small {
   overflow-wrap: anywhere;
 }
 @media (max-width: 920px), (max-height: 670px) {
+  .desktop {
+    --card-gap: 12px;
+    --card-pad: 16px;
+  }
   .desktop header,
   .desktop strong {
     height: 70px;
   }
-  .desktop [role="tab"] {
+  .desktop [role="tab"],
+  .desktop .help {
     padding-inline: 9px;
     gap: 8px;
   }
   .desktop main {
     padding-inline: 20px;
   }
-  .desktop [role="tabpanel"]:not(.history) {
-    gap: 14px;
+  .desktop main button.shareDrop {
+    padding-block: 10px;
+  }
+  .desktop .flows .listhead {
+    min-height: 46px;
+  }
+  .desktop .flows .line {
+    padding-block: 9px;
   }
   .pairCard {
-    padding: 18px 22px;
+    padding-block: 14px;
   }
   .code {
     width: 160px;
-    margin-right: 0;
   }
   .manual {
     margin-top: 12px;
     padding-top: 10px;
   }
   .desktop .connect .destination {
-    padding: 13px 20px;
+    padding-block: 12px;
   }
   .desktop .empty {
     padding: 14px 0 18px;

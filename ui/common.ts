@@ -17,7 +17,7 @@ export const words: Record<string, string> = {
   hash: "识别文件中",
   queued: "排队中",
   lost: "连接中断，正在重试",
-  safe: "仅在可信局域网使用，HTTP 传输未加密。",
+  safe: "仅在可信局域网或组网内使用，HTTP 传输未加密。",
   title: "轻收",
   drop: "拖入一个或多个文件，或点击选择",
   release: "松开即可发送",

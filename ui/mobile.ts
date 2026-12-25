@@ -3,7 +3,7 @@ import { words as w, bytes } from "./common";
 const root = document.querySelector("#root")!;
 document.body.className = "phone";
 root.innerHTML =
-  '<main><strong><i>↓</i>轻收</strong><div id="incoming" hidden></div><h1>发送到电脑</h1><p id="note">正在连接…</p><div hidden id="picker"><label class="primary">选择照片或视频<input hidden type="file" multiple accept="image/*,video/*"></label><label id="drop"><span>选择其他文件</span><span>' +
+  '<main><header><strong><i>↓</i>轻收</strong><div id="receiveOptions" hidden><label><input type="checkbox" autocomplete="off" id="autoReceive">自动接收</label></div></header><div id="receiveHint" role="status" hidden>本页会自动下载电脑共享的文件。若浏览器拦截，请点「下载」。</div><div id="incoming" hidden></div><h1>发送到电脑</h1><p id="note">正在连接…</p><div hidden id="picker"><label class="primary">选择照片或视频<input hidden type="file" multiple accept="image/*,video/*"></label><label id="drop"><span>选择其他文件</span><span>' +
   w.drop +
   '</span><input hidden type="file" multiple></label><div id="dropHint" role="status"></div><div id="overlay" aria-hidden="true">' +
   w.release +
@@ -25,6 +25,31 @@ function promptPair(message = "请输入接收方「轻收」窗口中的六位�
   picker.hidden = true;
 }
 const incoming = document.getElementById("incoming")!;
+const options = document.getElementById("receiveOptions")!;
+const autoReceive = document.querySelector<HTMLInputElement>("#autoReceive")!;
+const receiveHint = document.getElementById("receiveHint")!;
+const requested = new Set<string>();
+let nextDownload: number | undefined;
+function downloadPending() {
+  clearTimeout(nextDownload);
+  if (!autoReceive.checked) return;
+  const links = incoming.querySelectorAll<HTMLAnchorElement>("a[download]");
+  let index = 0;
+  function next() {
+    while (index < links.length) {
+      const link = links[index++];
+      if (requested.has(link.dataset.id!)) continue;
+      link.click();
+      nextDownload = window.setTimeout(next, 500);
+      break;
+    }
+  }
+  next();
+}
+autoReceive.onchange = () => {
+  receiveHint.hidden = !autoReceive.checked;
+  downloadPending();
+};
 let lastList = "";
 async function refreshShares() {
   try {
@@ -33,6 +58,11 @@ async function refreshShares() {
       signal: AbortSignal.timeout(10000),
     });
     if (response.status === 401) {
+      autoReceive.checked = false;
+      options.hidden = receiveHint.hidden = true;
+      clearTimeout(nextDownload);
+      requested.clear();
+      incoming.replaceChildren();
       incoming.hidden = true;
       lastList = "";
       promptPair("连接已失效，请重新配对。");
@@ -42,6 +72,8 @@ async function refreshShares() {
     const data = await response.text();
     if (data !== lastList) {
       const files: { ID: string; Name: string; Size: number }[] = JSON.parse(data);
+      const current = new Set(files.map((file) => file.ID));
+      for (const id of requested) if (!current.has(id)) requested.delete(id);
       const expanded = incoming.querySelector("details")?.open ?? true;
       const group = document.createElement("details");
       group.open = expanded;
@@ -60,15 +92,21 @@ async function refreshShares() {
         name.append(size);
         const link = document.createElement("a");
         link.href = "/download/" + file.ID;
+        link.dataset.id = file.ID;
         link.download = file.Name;
         link.textContent = "下载";
+        link.onclick = () => {
+          requested.add(file.ID);
+        };
         row.append(name, link);
         group.append(row);
       }
       incoming.hidden = !files.length;
       lastList = data;
+      downloadPending();
     }
   } catch {
+    clearTimeout(nextDownload);
     lastList = "";
     incoming.hidden = false;
     incoming.textContent = "暂时无法获取电脑共享的文件，正在重试…";
@@ -108,6 +146,7 @@ async function login(manual = false) {
     note.textContent = "● 已连接 · " + location.host;
     note.className = "green";
     picker.hidden = false;
+    options.hidden = false;
     refreshShares();
   } catch {
     promptPair("连接失败，请检查网络和接收方的状态。");

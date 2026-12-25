@@ -14,6 +14,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -37,29 +38,57 @@ func (a *App) Listen(ip string) error {
 		a.s.Stop()
 		return nil
 	}
-	list := core.Networks()
-	if len(list) == 0 {
-		return errors.New("未发现局域网，请检查桥接或热点连接")
+	pref := filepath.Join(a.root, "ip")
+	saved, _ := os.ReadFile(pref)
+	nic, err := selectNetwork(core.Networks(), ip, string(saved))
+	if err != nil {
+		return err
 	}
-	if ip == "" {
-		b, _ := os.ReadFile(filepath.Join(a.root, "ip"))
-		ip = list[0].IP
-		for _, i := range list {
-			if i.IP == string(b) {
-				ip = i.IP
+	a.s.Stop()
+	if err := a.s.Start(nic.IP+":8787", lanpick.Assets("mobile")); err != nil {
+		return err
+	}
+	return os.WriteFile(pref, []byte(networkPreference(nic)), 0600)
+}
+
+func networkPreference(n core.NIC) string {
+	if n.Overlay {
+		return "overlay:" + n.IP + ":" + n.Name
+	}
+	return n.IP
+}
+
+func selectNetwork(list []core.NIC, requested, saved string) (core.NIC, error) {
+	// A remembered overlay must still match both the adapter and address.
+	// Do not silently switch the listener to another network.
+	var fallback core.NIC
+	for _, n := range list {
+		if requested != "" {
+			if n.IP == requested {
+				return n, nil
 			}
+			continue
+		}
+		if saved == networkPreference(n) {
+			return n, nil
+		}
+		if !n.Overlay && fallback.IP == "" {
+			fallback = n
 		}
 	}
-	for _, i := range list {
-		if i.IP == ip {
-			a.s.Stop()
-			if e := a.s.Start(ip+":8787", lanpick.Assets("mobile")); e != nil {
-				return e
-			}
-			return os.WriteFile(filepath.Join(a.root, "ip"), []byte(ip), 0600)
-		}
+	if requested != "" {
+		return core.NIC{}, errors.New("网络接口不可用，请刷新后重新选择")
 	}
-	return errors.New("网卡不可用")
+	if strings.HasPrefix(saved, "overlay:") {
+		return core.NIC{}, errors.New("上次的组网地址不可用，请连接组网客户端或在设置中选择其他网络")
+	}
+	if fallback.IP != "" {
+		return fallback, nil
+	}
+	if len(list) > 0 {
+		return core.NIC{}, errors.New("仅发现组网接口，请在设置中选择要使用的网络")
+	}
+	return core.NIC{}, errors.New("未发现可用网络，请检查局域网或组网客户端")
 }
 func (a *App) Action(id, op string) error     { return a.s.Control(id, op) }
 func (a *App) UnshareAll()                    { a.s.UnshareAll() }

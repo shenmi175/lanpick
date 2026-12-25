@@ -2,39 +2,38 @@
 
 <img src="packaging/lanpick.svg" alt="LanPick" width="72" align="right">
 
-**Transfer photos, videos and files between a phone or desktop browser and Windows or Ubuntu over a local network.** Scan a QR code or enter a six-digit PIN. Interrupted uploads can resume after a browser or desktop restart. No sender app, account, internet connection or cloud relay is required at runtime.
+**Transfer photos, videos and files between a phone or desktop browser and Windows or Ubuntu over a local network.** Scan a QR code or enter a six-digit PIN. Interrupted uploads can resume after a browser or desktop restart. Local transfers require no sender app, account, internet connection or cloud relay.
 
 **Windows 和 Ubuntu 电脑可与手机或其他电脑互传文件。** 一台电脑打开轻收，另一台设备使用浏览器。支持扫码或六位连接码配对、批量发送和断点续传。
 
-[Download for Windows x64 and Ubuntu 24.04 amd64](https://github.com/shenmi175/lanpick/releases/latest) · [中文使用指南](README.zh-CN.md) · [Coding agent guide](AGENTS.md) · [Source index](llms.txt) · [Ubuntu test report](report/REPORT.md)
+[Download for Windows x64 and Ubuntu 24.04 amd64](https://github.com/shenmi175/lanpick/releases/latest) · [中文使用指南](README.zh-CN.md) · [Coding agent guide](AGENTS.md) · [Source index](llms.txt) · [Test coverage](docs/testing.md)
 
-## See LanPick in action
+## Download v1.3.0
 
-![Ubuntu desktop showing the QR code, PIN and received files](docs/images/desktop.png)
+| Platform | Package | Start LanPick |
+| --- | --- | --- |
+| Windows x64 | [Portable ZIP](https://github.com/shenmi175/lanpick/releases/download/v1.3.0/LanPick-1.3.0-Windows-x64.zip) | Extract all files and run `LanPick.exe`. Requires WebView2. The executable is unsigned. |
+| Ubuntu 24.04 amd64 | [DEB](https://github.com/shenmi175/lanpick/releases/download/v1.3.0/lanpick_1.3.0_amd64.deb) | Install the package and open LanPick from the applications menu. |
+| Ubuntu 24.04 amd64 | [Portable tar.gz](https://github.com/shenmi175/lanpick/releases/download/v1.3.0/lanpick-1.3.0-linux-amd64.tar.gz) | Extract the archive and run `./lanpick`. |
 
-| Pair with a six-digit PIN | Select files and check the upload queue |
+[SHA-256 checksums](https://github.com/shenmi175/lanpick/releases/download/v1.3.0/SHA256SUMS) · [Changelog](CHANGELOG.md)
+
+Users of v1.2 and earlier should finish transfers, exit and install this release manually. Starting with v1.3, use **设置 → 检查更新** to check GitHub for stable releases. **下载并更新** verifies the SHA-256 digest and replaces the desktop executable in writable portable installations. Reopen the app to finish. DEB installations open the system installer.
+
+## Pair once and transfer both ways
+
+![LanPick desktop with QR pairing, drag and drop, and two transfer queues](docs/images/desktop.png)
+
+| Pair with a six-digit PIN | Receive from or send to the computer |
 | :---: | :---: |
-| <img src="docs/images/pair.png" alt="Pair with a six-digit PIN" width="300"> | <img src="docs/images/upload.png" alt="Select files and check the upload queue" width="300"> |
+| <img src="docs/images/pair.png" alt="Enter the PIN" width="280"> | <img src="docs/images/upload.png" alt="Auto receive, manual download and file selection" width="280"> |
 
-The v1.0 desktop screenshot uses an isolated loopback receiver. The mobile views were captured in Chromium with sample files. The demo session is closed. Use the address and credentials shown on your own computer.
+The screenshots use demo data. Use the QR code or address and PIN shown on your own computer.
 
-## Local v1.3 build
-
-Drop files onto the sidebar shortcut or the **发送文件** drop zone to share with all paired devices. Copy the address, reveal the latest received file or withdraw all shares from the desktop.
-
-Use **设置 → 检查更新** for an opt-in GitHub check. **下载并更新** verifies the SHA-256 digest and replaces the desktop executable in writable portable installations. Reopen after transfers finish. DEB installations open the system installer. Earlier versions need a manual upgrade first.
-
-Publish a stable `vX.Y.Z` tag matching `package.json` and mark it latest. Upload the original `LanPick-X.Y.Z-Windows-x64.zip`, `lanpick-X.Y.Z-linux-amd64.tar.gz` and `lanpick_X.Y.Z_amd64.deb` assets. The updater requires GitHub asset digests.
-
-## What changed in v1.2
-
-Windows x64 joins Ubuntu as a receiver. Desktop browsers support dropping multiple files into the paired sender page. The Windows ZIP is unsigned and may trigger SmartScreen.
-
-## What changed in v1.1
-
-- Finished and cancelled transfers move to **传输记录**, with 20 entries per page. **设置 → 清空记录** removes history only. Files and unfinished transfers stay on disk.
-- Stopping reception keeps the layout in place and revokes browser sessions. Starting again at the same address within the original validity period reuses the QR code and PIN. Pair again to reconnect.
-- On Linux, the folder button asks the file manager to reveal the received file. If the file was moved or renamed, open the original folder to locate it manually.
+- **Browser to desktop** — Scan the QR code or enter the PIN. Select files in the browser. To resume an interrupted upload, reselect the original file.
+- **Desktop to browser** — Enable **自动接收** in the paired browser, then drop files into the dashed box on the desktop. Manual downloads remain available. All paired devices can download shared files.
+- **History** — **传输记录** lists both directions by time. Each share counts complete HTTP responses written by the desktop. Partial ranges and interrupted responses do not count. This cannot confirm that a device saved a file. Clearing history leaves files, active shares and unfinished tasks intact.
+- **Across networks** — Select an address from an [existing trusted overlay](#use-an-existing-overlay-network) in **设置 → 网络接口**.
 
 ## When to use LanPick
 
@@ -63,12 +62,20 @@ npm ci
 ```
 
 1. Connect both devices to a network that allows them to reach each other. Select the correct network interface in **设置** if needed.
-2. Open the displayed address in a phone or desktop browser and enter the PIN. A phone can also pair directly by scanning the QR code. The desktop binds to the selected private IPv4 address on TCP port 8787.
+2. Open the displayed address in a phone or desktop browser and enter the PIN. A phone can also pair directly by scanning the QR code. The desktop binds to the selected IPv4 address on TCP port 8787.
 3. Choose photos, videos or files. Watch the upload queue on either device. The default destination is `~/Downloads/LanPick`. Choose a local filesystem with hard-link support.
-4. To send files back, open **发送文件** on the desktop and click **选择文件**. All paired browsers can download these files under **从电脑接收**. Use **撤回** to prevent new downloads. Active downloads may finish. Stopping the service clears the list.
+4. To send files back, drag files into the dashed box under **收发文件** or click **选择文件**. Enable **自动接收** on the paired page to request current and new downloads until the page reloads. Browsers may prompt for multiple downloads. All paired browsers can download these files under **从电脑接收**. Use **撤回** to prevent new downloads. Active downloads may finish. Stopping the service clears the list.
 5. Stop receiving to revoke browser sessions. Restarting the service or switching interfaces requires pairing again.
 
 To build the Ubuntu DEB and portable archive, install `desktop-file-utils` and run `./packaging/ubuntu.sh` on Ubuntu 24.04 amd64. Files are written to `bin/ubuntu-amd64/`.
+
+## Use an existing overlay network
+
+Connect both devices to an existing trusted network such as Tailscale, ZeroTier or WireGuard. In **设置 → 网络接口**, refresh the list and select the address shown by the overlay client. Open the new URL in the other device’s browser and pair as usual. The network policy and host firewall must allow the intended devices to reach TCP 8787. Keep the port off the public internet.
+
+The desktop listens on one address at a time. It accepts private IPv4 and, on recognized overlay or tunnel interfaces, `100.64.0.0/10`. Interface grouping is based on names and flags. Check the address for custom adapter names. A saved overlay must match both the adapter name and IP at startup or the service stays stopped. Switching networks revokes sessions and clears shares. The external client provides routing and encryption. LanPick uses HTTP and does not manage the overlay.
+
+For an optional same-host test, run `source env.sh` and `LANPICK_TEST_OVERLAY=tailscale0 node tests/share.cjs` after building. This temporarily listens on the named interface at a random port, pairs Chromium and checks upload and download contents. Test peer connectivity separately.
 
 ## Windows x64
 
@@ -102,6 +109,7 @@ For an interactive local smoke test, run `./bin/receiver -root "$(mktemp -d)"`. 
 | Task | Start here |
 | --- | --- |
 | Desktop lifecycle and network selection | [Wails entry point](cmd/desktop/main.go), [interfaces and pairing codes](core/network.go) |
+| Inspect sharing and history | [Downloads](core/share.go), [send records](core/outgoing.go), [combined history](core/history.go) |
 | Inspect authorization and resumable uploads | [HTTP handlers and tusd](core/http.go), [SQLite and temporary files](core/store.go) |
 | Change sender or receiver UI | [Browser TypeScript](ui/mobile.ts), [hash worker](ui/hash.ts), [React desktop](ui/desktop.tsx), [shared styles](ui/theme.css) |
 | Run automated checks | [Headless receiver](cmd/receiver/main.go), [integration suite](tests/check.py), [pairing test](tests/pair.cjs) |

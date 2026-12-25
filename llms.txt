@@ -1,17 +1,21 @@
 # LanPick 轻收
 
-> Offline LAN file transfer from a phone or desktop browser to Windows x64 or Ubuntu amd64 using multi-file drag and drop, QR code or six-digit PIN pairing, and resumable tus uploads. Go, Wails v2, React, TypeScript, SQLite. Trusted networks only. HTTP is unencrypted.
+> Two-way file transfer between a browser and Windows x64 or Ubuntu amd64 over a LAN or existing trusted overlay using multi-file drag and drop, QR code or six-digit PIN pairing, and resumable tus uploads. Go, Wails v2, React, TypeScript, SQLite. Trusted networks only. HTTP is unencrypted.
 
 ## Documentation
 
 - [Overview and build](https://github.com/shenmi175/lanpick/blob/main/README.md)
 - [中文使用指南与断点续传](https://github.com/shenmi175/lanpick/blob/main/README.zh-CN.md)
 - [Coding agent instructions](https://github.com/shenmi175/lanpick/blob/main/AGENTS.md)
+- [Release notes](https://github.com/shenmi175/lanpick/blob/main/CHANGELOG.md)
 
 ## Implementation
 
 - [Network selection and pairing](https://github.com/shenmi175/lanpick/blob/main/core/network.go)
 - [HTTP authorization and tusd](https://github.com/shenmi175/lanpick/blob/main/core/http.go)
 - [SQLite state and partial file recovery](https://github.com/shenmi175/lanpick/blob/main/core/store.go)
-- [Browser upload queue](https://github.com/shenmi175/lanpick/blob/main/ui/mobile.ts)
+- [Desktop shares and downloads](https://github.com/shenmi175/lanpick/blob/main/core/share.go)
+- [Send history](https://github.com/shenmi175/lanpick/blob/main/core/outgoing.go)
+- [Desktop updates](https://github.com/shenmi175/lanpick/blob/main/cmd/desktop/update.go)
+- [Browser transfers](https://github.com/shenmi175/lanpick/blob/main/ui/mobile.ts)
 - [Integration tests](https://github.com/shenmi175/lanpick/blob/main/tests/check.py)

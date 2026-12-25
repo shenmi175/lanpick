@@ -31,9 +31,9 @@ Maintainer: shenmi175 <shenmi175@users.noreply.github.com>
 Homepage: https://github.com/shenmi175/lanpick
 Depends: libc6 (>= 2.38), libgtk-3-0t64, libglib2.0-0t64, libgdk-pixbuf-2.0-0, libsoup-3.0-0, libjavascriptcoregtk-4.1-0, libwebkit2gtk-4.1-0, xdg-utils
 Installed-Size: $(du -sk pkg/usr|cut -f1)
-Description: Resumable browser-to-desktop file transfer over a trusted LAN
+Description: Two-way file transfer between desktop and browser
  Pair a browser with the desktop receiver using a QR code or PIN.
- Upload files directly over local Wi-Fi without a cloud server.
+ Share files and resume uploads over a trusted LAN or existing overlay.
 CONTROL
 chmod 755 pkg/DEBIAN
 chmod -R go-w pkg "$name"

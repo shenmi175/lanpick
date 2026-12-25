@@ -32,9 +32,11 @@ type Server struct {
 	mu              sync.Mutex
 	db              *sql.DB
 	tasks           map[string]*Task
+	index           *taskIndex
 	dir, host, code string
 	until           time.Time
 	sessions        map[string]bool
+	shares          []Share
 	slots           chan struct{}
 	free            func(string) uint64
 	HTTP            *http.Server
@@ -116,6 +118,9 @@ func (s *Server) notify() {
 }
 func (s *Server) save(t *Task) error {
 	defer s.notify()
+	if t.finished() {
+		s.index = nil
+	}
 	t.Updated = time.Now().UnixMilli()
 	b, e := json.Marshal(t)
 	if e != nil {

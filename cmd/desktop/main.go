@@ -15,14 +15,16 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
 type App struct {
-	ctx  context.Context
-	s    *core.Server
-	mu   sync.Mutex
-	root string
+	ctx      context.Context
+	s        *core.Server
+	mu       sync.Mutex
+	root     string
+	updating atomic.Bool
 }
 
 func (a *App) Networks() []core.NIC                 { return core.Networks() }
@@ -59,7 +61,17 @@ func (a *App) Listen(ip string) error {
 	}
 	return errors.New("网卡不可用")
 }
-func (a *App) Action(id, op string) error { return a.s.Control(id, op) }
+func (a *App) Action(id, op string) error     { return a.s.Control(id, op) }
+func (a *App) UnshareAll()                    { a.s.UnshareAll() }
+func (a *App) DropFiles(paths []string) error { return a.s.ShareFiles(paths) }
+func (a *App) ShareFiles() error {
+	paths, err := wr.OpenMultipleFilesDialog(a.ctx, wr.OpenDialogOptions{Title: "选择发给所有已配对设备的文件"})
+	if err != nil || len(paths) == 0 {
+		return err
+	}
+	return a.s.ShareFiles(paths)
+}
+func (a *App) Unshare(id string) { a.s.Unshare(id) }
 func (a *App) Pick() error {
 	d, e := wr.OpenDirectoryDialog(a.ctx, wr.OpenDialogOptions{Title: "选择保存位置"})
 	if e != nil || d == "" {
@@ -99,20 +111,21 @@ func main() {
 		log.Fatal(e)
 	}
 	a := &App{s: s, root: root}
-	e = wails.Run(&options.App{Linux: &linux.Options{Icon: icon, ProgramName: "lanpick", WebviewGpuPolicy: linux.WebviewGpuPolicyNever}, SingleInstanceLock: &options.SingleInstanceLock{UniqueId: "org.lanpick.desktop"}, Title: "轻收 · LanPick", Width: 1000, Height: 720, MinWidth: 820, MinHeight: 630, AssetServer: &assetserver.Options{Assets: lanpick.Assets("desktop")}, OnStartup: func(ctx context.Context) {
-		a.ctx = ctx
-		go func() {
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case <-s.Changes:
-					wr.EventsEmit(ctx, "tasks")
-					time.Sleep(800 * time.Millisecond)
+	e = wails.Run(&options.App{DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
+		Linux: &linux.Options{Icon: icon, ProgramName: "lanpick", WebviewGpuPolicy: linux.WebviewGpuPolicyNever}, SingleInstanceLock: &options.SingleInstanceLock{UniqueId: "org.lanpick.desktop"}, Title: "轻收 · LanPick", Width: 1000, Height: 720, MinWidth: 820, MinHeight: 630, AssetServer: &assetserver.Options{Assets: lanpick.Assets("desktop")}, OnStartup: func(ctx context.Context) {
+			a.ctx = ctx
+			go func() {
+				for {
+					select {
+					case <-ctx.Done():
+						return
+					case <-s.Changes:
+						wr.EventsEmit(ctx, "tasks")
+						time.Sleep(800 * time.Millisecond)
+					}
 				}
-			}
-		}()
-	}, OnShutdown: func(context.Context) { s.Stop(); s.Close() }, Bind: []interface{}{a}})
+			}()
+		}, OnShutdown: func(context.Context) { s.Stop(); s.Close() }, Bind: []interface{}{a}})
 	if e != nil {
 		log.Fatal(e)
 	}

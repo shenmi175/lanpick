@@ -1,5 +1,5 @@
 export const words: Record<string, string> = {
-  wait: "等待手机继续",
+  wait: "等待发送方继续",
   sending: "传输中",
   paused: "已暂停",
   space: "磁盘空间不足",
@@ -11,6 +11,9 @@ export const words: Record<string, string> = {
   retry: "重试",
   stop: "取消",
   empty: "暂无传输",
+  receiveHint: "用同一局域网内的手机或电脑打开下方网址",
+  pairHint: "手机可直接扫码，也可在浏览器中输入连接码",
+  stopHint: "停止服务后，所有设备都需重新配对。",
   hash: "识别文件中",
   queued: "排队中",
   lost: "连接中断，正在重试",

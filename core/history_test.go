@@ -98,3 +98,57 @@ func TestRestartReceiver(t *testing.T) {
 		t.Fatal("expired pairing reused")
 	}
 }
+
+func BenchmarkPageWithHistory(b *testing.B) {
+	s := &Server{tasks: map[string]*Task{}, free: func(string) uint64 { return 0 }}
+	for i := 0; i < 10000; i++ {
+		id := fmt.Sprint(i)
+		s.tasks[id] = &Task{ID: id, State: "done", Updated: int64(i)}
+	}
+	s.Page("", 1)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		s.Page("", 1)
+	}
+}
+
+func TestIndexTracksActiveAndFinished(t *testing.T) {
+	d := t.TempDir()
+	s, err := New(d, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.Page("", 1)
+	task := &Task{ID: "new", State: "wait", Dir: d, Size: 12}
+	s.tasks[task.ID] = task
+	if len(s.Page("", 1).Tasks) != 1 {
+		t.Fatal("new task missing")
+	}
+	task.Offset = 7
+	if v := s.Page("", 1); len(v.Tasks) != 1 || v.Tasks[0].Offset != 7 {
+		t.Fatal("stale progress")
+	}
+	task.State = "done"
+	if err = s.save(task); err != nil {
+		t.Fatal(err)
+	}
+	if v := s.Page("", 1); len(v.Tasks) != 0 || v.Total != 1 || v.Recent == nil || v.Recent.ID != "new" {
+		t.Fatal("completion missing")
+	}
+	s.tasks["other"] = &Task{ID: "other", State: "wait", Dir: d}
+	s.Page("", 1)
+	if err = s.Control("other", "cancel"); err != nil {
+		t.Fatal(err)
+	}
+	if v := s.Page("", 1); len(v.Tasks) != 0 || v.Total != 2 || v.Recent.ID != "new" {
+		t.Fatal("cancellation missing")
+	}
+	if err = s.ClearHistory(); err != nil {
+		t.Fatal(err)
+	}
+	if v := s.Page("", 1); v.Total != 0 || v.Recent != nil {
+		t.Fatal("stale history")
+	}
+}

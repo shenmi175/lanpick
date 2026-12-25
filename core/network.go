@@ -70,6 +70,8 @@ func (s *Server) Start(host string, assets fs.FS) error {
 	h := http.NewServeMux()
 	h.Handle("/", http.FileServerFS(assets))
 	h.HandleFunc("/api/", s.api)
+	h.HandleFunc("GET /api/shares", s.listShares)
+	h.HandleFunc("GET /download/{id}", s.download)
 	s.HTTP = &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != l.Addr().String() {
 			w.WriteHeader(403)
@@ -90,6 +92,7 @@ func (s *Server) Stop() {
 	s.listener = nil
 	s.HTTP = nil
 	s.sessions = nil
+	s.shares = nil
 	s.mu.Unlock()
 	if h != nil {
 		h.Close()
@@ -117,6 +120,8 @@ func (s *Server) rotate() {
 }
 
 type View struct {
+	Recent                  *Task
+	Shares                  []Share
 	Online                  bool
 	History                 []Task
 	Page, Pages, Total      int
@@ -130,7 +135,8 @@ func (s *Server) View(previous string) View { return s.Page(previous, 1) }
 func (s *Server) Page(previous string, page int) View {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v := View{Online: s.HTTP != nil, History: []Task{}, Dir: s.dir, Host: s.host, Free: s.free(s.dir), Tasks: []Task{}}
+	v := View{Online: s.HTTP != nil, Dir: s.dir, Host: s.host, Free: s.free(s.dir), Tasks: []Task{}}
+	v.Shares = append([]Share{}, s.shares...)
 	if s.host != "" {
 		if v.Online && time.Now().After(s.until) {
 			s.rotate()
@@ -143,12 +149,8 @@ func (s *Server) Page(previous string, page int) View {
 			v.QR = "data:image/png;base64," + base64.StdEncoding.EncodeToString(b)
 		}
 	}
-	var history []*Task
-	for _, t := range s.tasks {
-		if t.finished() {
-			history = append(history, t)
-			continue
-		}
+	idx := s.indexedTasks()
+	for _, t := range idx.active {
 		c := *t
 		if c.busy {
 			if f, e := os.Stat(c.temp()); e == nil {
@@ -165,17 +167,17 @@ func (s *Server) Page(previous string, page int) View {
 		v.Tasks = append(v.Tasks, c)
 	}
 	sort.Slice(v.Tasks, func(i, j int) bool { return v.Tasks[i].Updated > v.Tasks[j].Updated })
-	sort.Slice(history, func(i, j int) bool {
-		if history[i].Updated == history[j].Updated {
-			return history[i].ID > history[j].ID
-		}
-		return history[i].Updated > history[j].Updated
-	})
-	v.Total = len(history)
+	if idx.recent != nil {
+		recent := *idx.recent
+		v.Recent = &recent
+	}
+	v.Total = len(idx.history)
 	v.Pages = max(1, (v.Total+historyPageSize-1)/historyPageSize)
 	v.Page = min(max(page, 1), v.Pages)
 	start := (v.Page - 1) * historyPageSize
-	for _, t := range history[start:min(start+historyPageSize, v.Total)] {
+	end := min(start+historyPageSize, v.Total)
+	v.History = make([]Task, 0, end-start)
+	for _, t := range idx.history[start:end] {
 		v.History = append(v.History, *t)
 	}
 	return v

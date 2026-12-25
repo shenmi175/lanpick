@@ -3,11 +3,11 @@ import { words as w, bytes } from "./common";
 const root = document.querySelector("#root")!;
 document.body.className = "phone";
 root.innerHTML =
-  '<main><strong><i>↓</i>轻收</strong><h1>发送到电脑</h1><p id="note">正在连接…</p><div hidden id="picker"><label class="primary">选择照片或视频<input hidden type="file" multiple accept="image/*,video/*"></label><label id="drop"><span>选择其他文件</span><span>' +
+  '<main><strong><i>↓</i>轻收</strong><div id="incoming" hidden></div><h1>发送到电脑</h1><p id="note">正在连接…</p><div hidden id="picker"><label class="primary">选择照片或视频<input hidden type="file" multiple accept="image/*,video/*"></label><label id="drop"><span>选择其他文件</span><span>' +
   w.drop +
   '</span><input hidden type="file" multiple></label><div id="dropHint" role="status"></div><div id="overlay" aria-hidden="true">' +
   w.release +
-  '</div><p>继续上次传输？请重新选择原文件。电脑重启或地址变化后，请重新配对再选择。</p><h3>' +
+  '</div><p>继续上次传输？请重新选择原文件。接收端重启或地址变化后，请先重新配对。</p><h3>' +
   w.queue +
   '</h3><div id="list"></div></div><form hidden id="pair"><input id="pin" aria-label="六位连接码" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"><button class="primary">连接电脑</button></form><small>' +
   w.safe +
@@ -18,11 +18,62 @@ let auth = "";
 const pair = document.querySelector<HTMLFormElement>("#pair")!;
 const pin = document.querySelector<HTMLInputElement>("#pin")!;
 const submit = pair.querySelector("button")!;
-function promptPair(message = "请输入电脑「轻收」窗口里的六位连接码。") {
+function promptPair(message = "请输入接收方「轻收」窗口中的六位连接码。") {
   note.textContent = message;
   note.className = "";
   pair.hidden = false;
   picker.hidden = true;
+}
+const incoming = document.getElementById("incoming")!;
+let lastList = "";
+async function refreshShares() {
+  try {
+    const response = await fetch("/api/shares", {
+      headers: { Authorization: "Bearer " + auth },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (response.status === 401) {
+      incoming.hidden = true;
+      lastList = "";
+      promptPair("连接已失效，请重新配对。");
+      return;
+    }
+    if (!response.ok) throw new Error();
+    const data = await response.text();
+    if (data !== lastList) {
+      const files: { ID: string; Name: string; Size: number }[] = JSON.parse(data);
+      const expanded = incoming.querySelector("details")?.open ?? true;
+      const group = document.createElement("details");
+      group.open = expanded;
+      const title = document.createElement("summary");
+      title.textContent = "从电脑接收 · " + files.length + " 个文件";
+      group.append(title);
+      incoming.replaceChildren(group);
+      for (const file of files) {
+        const row = document.createElement("div");
+        row.className = "line";
+        const name = document.createElement("div");
+        name.className = "flex";
+        name.textContent = file.Name;
+        const size = document.createElement("small");
+        size.textContent = bytes(file.Size);
+        name.append(size);
+        const link = document.createElement("a");
+        link.href = "/download/" + file.ID;
+        link.download = file.Name;
+        link.textContent = "下载";
+        row.append(name, link);
+        group.append(row);
+      }
+      incoming.hidden = !files.length;
+      lastList = data;
+    }
+  } catch {
+    lastList = "";
+    incoming.hidden = false;
+    incoming.textContent = "暂时无法获取电脑共享的文件，正在重试…";
+  }
+  window.setTimeout(refreshShares, 3000);
 }
 async function login(manual = false) {
   submit.disabled = true;
@@ -44,8 +95,8 @@ async function login(manual = false) {
         r.status === 429
           ? "尝试过多，请在一分钟后重试。"
           : manual
-            ? "连接码错误或已过期，请查看电脑上的新码。"
-            : "连接已失效，请输入电脑上的六位连接码。",
+            ? "连接码错误或已过期，请查看接收方的新码。"
+            : "连接已失效，请输入接收方的六位连接码。",
       );
     auth = endpoint === "session" ? saved : await r.text();
     try {
@@ -57,8 +108,9 @@ async function login(manual = false) {
     note.textContent = "● 已连接 · " + location.host;
     note.className = "green";
     picker.hidden = false;
+    refreshShares();
   } catch {
-    promptPair("连接失败，请检查网络和电脑接收状态。");
+    promptPair("连接失败，请检查网络和接收方的状态。");
   } finally {
     submit.disabled = false;
   }
@@ -156,7 +208,7 @@ class Job {
           if (!r.ok) throw Error();
         }
       } catch {
-        this.finish("取消未确认，请在电脑端清理");
+        this.finish("取消未确认，请在接收端清理");
         return;
       }
     this.finish(cancel ? "cancel" : "paused");
@@ -261,7 +313,7 @@ class Job {
       this.attempts = 0;
       return this.finish("error");
     }
-    this.state = code == 423 ? "电脑已暂停或正在写入" : "lost";
+    this.state = code == 423 ? "接收端已暂停或正在写入" : "lost";
     this.draw();
     setTimeout(
       () => {
